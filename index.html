@@ -1,1311 +1,1304 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mon Rubik's Cube 3D - V24</title>
-    <style>
-        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        body {
-            margin: 0;
-            overflow: hidden;
-            background: radial-gradient(circle at center, #2b2f3a 0%, #16181f 100%);
-            color: #fff;
-            user-select: none;
-        }
-        canvas { display: block; }
-
-        /* Barre supérieure */
-        #top-bar {
-            position: fixed;
-            top: 14px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 8px;
-            background: rgba(20, 22, 30, 0.85);
-            backdrop-filter: blur(8px);
-            padding: 10px 14px;
-            border-radius: 14px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-            z-index: 20;
-            max-width: 96vw;
-        }
-
-        button {
-            border: none;
-            border-radius: 8px;
-            padding: 8px 13px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: transform 0.1s, opacity 0.2s, background 0.2s;
-            color: #fff;
-        }
-        button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.1); }
-        button:active:not(:disabled) { transform: translateY(0); }
-        button:disabled { opacity: 0.4; cursor: not-allowed; }
-
-        .btn-recenter { background: #3b82f6; }
-        .btn-reset { background: #ef4444; }
-        .btn-scramble { background: #f59e0b; color: #111; }
-        .btn-manual { background: #8b5cf6; }
-        .btn-solve { background: #10b981; color: #052e16; }
-        .btn-danger { background: #ef4444; }
-        .btn-secondary { background: #4b5563; }
-
-        /* Panneaux latéraux gauches (ne masquent jamais le cube) */
-        .side-panel {
-            position: fixed;
-            top: 76px;
-            left: 16px;
-            width: 310px;
-            max-height: calc(100vh - 210px);
-            overflow-y: auto;
-            background: rgba(20, 22, 30, 0.92);
-            backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            border-radius: 14px;
-            padding: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            z-index: 15;
-            display: none;
-        }
-        .side-panel h3 {
-            margin: 0 0 10px 0;
-            font-size: 16px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .side-panel p {
-            margin: 0 0 12px 0;
-            font-size: 13px;
-            color: #cbd5e1;
-            line-height: 1.4;
-        }
-
-        /* Palette de peinture */
-        #palette-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            margin-bottom: 12px;
-        }
-        .swatch-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background: rgba(255,255,255,0.06);
-            padding: 6px;
-            border-radius: 8px;
-            cursor: pointer;
-            border: 2px solid transparent;
-        }
-        .swatch-item.selected {
-            border-color: #38bdf8;
-            background: rgba(56, 189, 248, 0.15);
-        }
-        .swatch-color {
-            width: 32px;
-            height: 32px;
-            border-radius: 6px;
-            border: 1px solid rgba(0,0,0,0.4);
-            margin-bottom: 4px;
-        }
-        .swatch-count {
-            font-size: 12px;
-            font-weight: bold;
-        }
-        .count-ok { color: #4ade80; }
-        .count-over { color: #f87171; }
-        .count-pending { color: #e2e8f0; }
-
-        #paint-feedback {
-            min-height: 34px;
-            font-size: 12px;
-            padding: 6px 8px;
-            border-radius: 6px;
-            margin-bottom: 10px;
-            background: rgba(255,255,255,0.05);
-            color: #93c5fd;
-        }
-        #paint-feedback.error {
-            background: rgba(239, 68, 68, 0.2);
-            color: #fca5a5;
-            border: 1px solid rgba(239, 68, 68, 0.4);
-        }
-
-        .panel-actions {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-        .panel-actions button { flex: 1; }
-
-        /* Panneau résolution */
-        .step-box {
-            background: rgba(16, 185, 129, 0.14);
-            border: 1px solid rgba(16, 185, 129, 0.4);
-            border-radius: 10px;
-            padding: 12px;
-            margin-bottom: 12px;
-            text-align: center;
-        }
-        .step-progress {
-            font-size: 12px;
-            color: #6ee7b7;
-            margin-bottom: 4px;
-        }
-        .step-move {
-            font-size: 16px;
-            font-weight: bold;
-            color: #fff;
-        }
-
-        /* Barre inférieure des 12 mouvements */
-        #bottom-bar {
-            position: fixed;
-            bottom: 14px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: grid;
-            grid-template-columns: repeat(6, auto);
-            gap: 6px;
-            background: rgba(20, 22, 30, 0.85);
-            backdrop-filter: blur(8px);
-            padding: 10px 14px;
-            border-radius: 14px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-            z-index: 20;
-            max-width: 96vw;
-        }
-        .face-group {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            background: rgba(255,255,255,0.05);
-            padding: 5px 7px;
-            border-radius: 8px;
-        }
-        .face-label {
-            font-size: 11px;
-            color: #94a3b8;
-            margin-bottom: 4px;
-            font-weight: 600;
-        }
-        .face-btns {
-            display: flex;
-            gap: 4px;
-        }
-        .face-btns button {
-            padding: 5px 9px;
-            background: #334155;
-            font-size: 13px;
-        }
-        .face-btns button:hover:not(:disabled) {
-            background: #475569;
-        }
-
-        /* Modale de diagnostic */
-        #modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(0,0,0,0.65);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 50;
-            padding: 16px;
-        }
-        #modal-box {
-            background: #1e222d;
-            border: 1px solid rgba(255,255,255,0.18);
-            border-radius: 16px;
-            padding: 20px;
-            max-width: 440px;
-            width: 100%;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.6);
-        }
-        #modal-title { margin: 0 0 10px 0; font-size: 18px; }
-        #modal-body { font-size: 14px; color: #e2e8f0; line-height: 1.5; margin-bottom: 16px; }
-        #modal-body ul { margin: 8px 0 0 18px; padding: 0; color: #fca5a5; }
-        #modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mon Rubik's Cube 3D - Solveur Kociemba & Parité</title>
+<style>
+* { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #2b2f3a 0%, #16181f 100%);
+  color: #fff;
+  user-select: none;
+}
+canvas { display: block; }
+#top-bar {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(20, 22, 30, 0.85);
+  backdrop-filter: blur(8px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 20;
+  max-width: 96vw;
+}
+button {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s, opacity 0.2s, background 0.2s;
+  color: #fff;
+}
+button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.1); }
+button:active:not(:disabled) { transform: translateY(0); }
+button:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-recenter { background: #3b82f6; }
+.btn-reset { background: #ef4444; }
+.btn-scramble { background: #f59e0b; color: #111; }
+.btn-manual { background: #8b5cf6; }
+.btn-solve { background: #10b981; color: #052e16; }
+.btn-danger { background: #ef4444; }
+.btn-secondary { background: #4b5563; }
+.btn-warning { background: #eab308; color: #111; }
+.side-panel {
+  position: fixed;
+  top: 76px;
+  left: 16px;
+  width: 320px;
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+  background: rgba(20, 22, 30, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 16px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  z-index: 15;
+  display: none;
+}
+.side-panel h3 {
+  margin: 0 0 10px 0;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.side-panel p {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  color: #cbd5e1;
+  line-height: 1.4;
+}
+#palette-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.swatch-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255,255,255,0.06);
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 2px solid transparent;
+}
+.swatch-item.selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.15);
+}
+.swatch-color {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid rgba(0,0,0,0.4);
+  margin-bottom: 4px;
+}
+.swatch-count {
+  font-size: 12px;
+  font-weight: bold;
+}
+.count-ok { color: #4ade80; }
+.count-over { color: #f87171; }
+.count-pending { color: #e2e8f0; }
+#scheme-info {
+  background: rgba(59, 130, 246, 0.15);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: #93c5fd;
+  margin-bottom: 10px;
+  display: none;
+}
+#paint-feedback {
+  min-height: 34px;
+  font-size: 12px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  background: rgba(255,255,255,0.05);
+  color: #93c5fd;
+}
+#paint-feedback.error {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.panel-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.panel-actions button { flex: 1; }
+.step-box {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  border-radius: 10px;
+  padding: 12px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+.step-progress {
+  font-size: 12px;
+  color: #6ee7b7;
+  margin-bottom: 4px;
+}
+.step-move {
+  font-size: 16px;
+  font-weight: bold;
+  color: #fff;
+}
+.speed-control {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.speed-control label {
+  font-size: 12px;
+  color: #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+}
+.speed-control input[type="range"] {
+  width: 100%;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+#bottom-bar {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  gap: 6px;
+  background: rgba(20, 22, 30, 0.85);
+  backdrop-filter: blur(8px);
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  z-index: 20;
+  max-width: 96vw;
+}
+.face-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255,255,255,0.05);
+  padding: 5px 7px;
+  border-radius: 8px;
+}
+.face-label {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.face-btns {
+  display: flex;
+  gap: 4px;
+}
+.face-btns button {
+  padding: 5px 9px;
+  background: #334155;
+  font-size: 13px;
+}
+.face-btns button:hover:not(:disabled) {
+  background: #475569;
+}
+#modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 50;
+  padding: 16px;
+}
+#modal-box {
+  background: #1e222d;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 16px;
+  padding: 20px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+}
+#modal-title { margin: 0 0 10px 0; font-size: 18px; }
+#modal-body { font-size: 14px; color: #e2e8f0; line-height: 1.5; margin-bottom: 16px; }
+#modal-body ul { margin: 8px 0 0 18px; padding: 0; color: #fca5a5; }
+#modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
+</style>
 </head>
 <body>
+<div id="top-bar">
+  <button id="btn-recenter" class="btn-recenter">🎯 Recentrer</button>
+  <button id="btn-reset" class="btn-reset">🔄 Réinitialiser</button>
+  <button id="btn-scramble" class="btn-scramble">🎲 Mélange random</button>
+  <button id="btn-manual" class="btn-manual">🎨 Mélange manuel</button>
+  <button id="btn-solve" class="btn-solve">✨ Résoudre</button>
+</div>
 
-    <!-- Barre d'actions principale -->
-    <div id="top-bar">
-        <button id="btn-recenter" class="btn-recenter">🎯 Recentrer</button>
-        <button id="btn-reset" class="btn-reset">🔄 Réinitialiser</button>
-        <button id="btn-scramble" class="btn-scramble">🎲 Mélange random</button>
-        <button id="btn-manual" class="btn-manual">🎨 Mélange manuel</button>
-        <button id="btn-solve" class="btn-solve">✨ Résoudre</button>
+<div id="panel-paint" class="side-panel">
+  <h3>🎨 Mélange manuel</h3>
+  <p>Peins d'abord les <strong>6 centres</strong> selon ton cube réel. Le code détectera ton schéma, puis vérifiera la parité mathématique.</p>
+  <div id="scheme-info">⏳ Peins les 6 centres pour détecter ton schéma...</div>
+  <div id="palette-grid"></div>
+  <div id="paint-feedback">Sélectionne une couleur pour commencer.</div>
+  <div class="panel-actions">
+    <button id="btn-paint-cancel" class="btn-danger">❌ Abandonner</button>
+    <button id="btn-paint-validate" class="btn-solve">✅ Valider</button>
+  </div>
+</div>
+
+<div id="panel-solve" class="side-panel">
+  <h3>✨ Résolution guidée</h3>
+  <p>Avance ou recule étape par étape pour bien observer chaque rotation.</p>
+  <div class="step-box">
+    <div id="solve-progress" class="step-progress">Étape 1 / 1</div>
+    <div id="solve-move-label" class="step-move">Prêt</div>
+  </div>
+  <div class="speed-control">
+    <label for="solve-speed-slider">
+      <span>🐢 Vitesse d'animation</span>
+      <span id="solve-speed-text">Lente (1.2s)</span>
+    </label>
+    <input type="range" id="solve-speed-slider" min="1" max="5" value="2">
+  </div>
+  <div class="panel-actions" style="flex-direction: column;">
+    <div style="display:flex; gap:8px;">
+      <button id="btn-solve-prev" class="btn-warning" disabled>◀️ Étape préc.</button>
+      <button id="btn-solve-step" class="btn-solve">▶️ Étape suiv.</button>
     </div>
-
-    <!-- Panneau latéral : Mélange manuel -->
-    <div id="panel-paint" class="side-panel">
-        <h3>🎨 Mélange manuel</h3>
-        <p>Choisis une couleur puis clique sur les facettes. Les coups impossibles sont bloqués automatiquement.</p>
-        <div id="palette-grid"></div>
-        <div id="paint-feedback">Sélectionne une couleur pour commencer.</div>
-        <div class="panel-actions">
-            <button id="btn-paint-cancel" class="btn-danger">❌ Abandonner</button>
-            <button id="btn-paint-validate" class="btn-solve">✅ Valider</button>
-        </div>
+    <div style="display:flex; gap:8px;">
+      <button id="btn-solve-auto" class="btn-recenter">⏩ Tout finir</button>
+      <button id="btn-solve-stop" class="btn-danger">✖️ Arrêter</button>
     </div>
+  </div>
+</div>
 
-    <!-- Panneau latéral : Résolution pas à pas -->
-    <div id="panel-solve" class="side-panel">
-        <h3>✨ Résolution guidée</h3>
-        <p>Valide chaque étape à ton rythme pour observer la résolution du cube.</p>
-        <div class="step-box">
-            <div id="solve-progress" class="step-progress">Étape 1 / 1</div>
-            <div id="solve-move-label" class="step-move">Prêt</div>
-        </div>
-        <div class="panel-actions" style="flex-direction: column;">
-            <button id="btn-solve-step" class="btn-solve">▶️ Valider cette étape</button>
-            <div style="display:flex; gap:8px;">
-                <button id="btn-solve-auto" class="btn-recenter">⏩ Tout finir</button>
-                <button id="btn-solve-stop" class="btn-danger">✖️ Arrêter</button>
-            </div>
-        </div>
-    </div>
+<div id="bottom-bar">
+  <div class="face-group"><span class="face-label">Haut (U)</span><div class="face-btns"><button data-move="U">↻</button><button data-move="U'">↺</button></div></div>
+  <div class="face-group"><span class="face-label">Bas (D)</span><div class="face-btns"><button data-move="D">↻</button><button data-move="D'">↺</button></div></div>
+  <div class="face-group"><span class="face-label">Gauche (L)</span><div class="face-btns"><button data-move="L">↻</button><button data-move="L'">↺</button></div></div>
+  <div class="face-group"><span class="face-label">Droite (R)</span><div class="face-btns"><button data-move="R">↻</button><button data-move="R'">↺</button></div></div>
+  <div class="face-group"><span class="face-label">Avant (F)</span><div class="face-btns"><button data-move="F">↻</button><button data-move="F'">↺</button></div></div>
+  <div class="face-group"><span class="face-label">Arrière (B)</span><div class="face-btns"><button data-move="B">↻</button><button data-move="B'">↺</button></div></div>
+</div>
 
-    <!-- Barre inférieure : Rotations manuelles -->
-    <div id="bottom-bar">
-        <div class="face-group">
-            <span class="face-label">Haut (U)</span>
-            <div class="face-btns">
-                <button data-move="U">↻</button>
-                <button data-move="U'">↺</button>
-            </div>
-        </div>
-        <div class="face-group">
-            <span class="face-label">Bas (D)</span>
-            <div class="face-btns">
-                <button data-move="D">↻</button>
-                <button data-move="D'">↺</button>
-            </div>
-        </div>
-        <div class="face-group">
-            <span class="face-label">Gauche (L)</span>
-            <div class="face-btns">
-                <button data-move="L">↻</button>
-                <button data-move="L'">↺</button>
-            </div>
-        </div>
-        <div class="face-group">
-            <span class="face-label">Droite (R)</span>
-            <div class="face-btns">
-                <button data-move="R">↻</button>
-                <button data-move="R'">↺</button>
-            </div>
-        </div>
-        <div class="face-group">
-            <span class="face-label">Avant (F)</span>
-            <div class="face-btns">
-                <button data-move="F">↻</button>
-                <button data-move="F'">↺</button>
-            </div>
-        </div>
-        <div class="face-group">
-            <span class="face-label">Arrière (B)</span>
-            <div class="face-btns">
-                <button data-move="B">↻</button>
-                <button data-move="B'">↺</button>
-            </div>
-        </div>
-    </div>
+<div id="modal-overlay">
+  <div id="modal-box">
+    <h3 id="modal-title">Diagnostic</h3>
+    <div id="modal-body"></div>
+    <div id="modal-footer"></div>
+  </div>
+</div>
 
-    <!-- Modale de diagnostic -->
-    <div id="modal-overlay">
-        <div id="modal-box">
-            <h3 id="modal-title">Diagnostic</h3>
-            <div id="modal-body"></div>
-            <div id="modal-footer"></div>
-        </div>
-    </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/cube.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js"></script>
 
-    <!-- Three.js & OrbitControls -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// Initialisation des tables du solveur Kociemba
+let solverReady = false;
+setTimeout(() => {
+  if (typeof Cube !== 'undefined') {
+    Cube.initSolver();
+    solverReady = true;
+  }
+}, 50);
 
-    <script>
-        // =========================================================
-        // 1. INITIALISATION DE LA SCÈNE 3D & CAMÉRA
-        // =========================================================
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-        const INITIAL_CAM_POS = new THREE.Vector3(5.2, 4.2, 6.2);
-        const INITIAL_TARGET = new THREE.Vector3(0, 0, 0);
-        camera.position.copy(INITIAL_CAM_POS);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+const INITIAL_CAM_POS = new THREE.Vector3(5.2, 4.2, 6.2);
+const INITIAL_TARGET = new THREE.Vector3(0, 0, 0);
+camera.position.copy(INITIAL_CAM_POS);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        document.body.appendChild(renderer.domElement);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
 
-        const controls = new THREE.OrbitControls(camera, renderer.domElement);
-        controls.enableDamping = true;
-        controls.dampingFactor = 0.08;
-        controls.target.copy(INITIAL_TARGET);
-        controls.minDistance = 4;
-        controls.maxDistance = 16;
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.target.copy(INITIAL_TARGET);
+controls.minDistance = 4;
+controls.maxDistance = 16;
 
-        // Lumières douces et homogènes
-        scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-        const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.35);
-        dirLight1.position.set(10, 15, 10);
-        scene.add(dirLight1);
-        const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.2);
-        dirLight2.position.set(-10, -10, -8);
-        scene.add(dirLight2);
+scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.35);
+dirLight1.position.set(10, 15, 10);
+scene.add(dirLight1);
+const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.2);
+dirLight2.position.set(-10, -10, -8);
+scene.add(dirLight2);
 
-        // Décalage optique doux quand un panneau latéral est ouvert
-        let currentOffsetX = 0;
-        let targetOffsetX = 0;
+let currentOffsetX = 0;
+let targetOffsetX = 0;
+function updateViewOffset() {
+  if (Math.abs(currentOffsetX - targetOffsetX) > 0.1) {
+    currentOffsetX += (targetOffsetX - currentOffsetX) * 0.15;
+    if (Math.abs(currentOffsetX) < 0.2 && targetOffsetX === 0) {
+      currentOffsetX = 0;
+      camera.clearViewOffset();
+    } else {
+      camera.setViewOffset(window.innerWidth, window.innerHeight, -currentOffsetX, 0, window.innerWidth, window.innerHeight);
+    }
+  }
+}
 
-        function updateViewOffset() {
-            if (Math.abs(currentOffsetX - targetOffsetX) > 0.1) {
-                currentOffsetX += (targetOffsetX - currentOffsetX) * 0.15;
-                if (Math.abs(currentOffsetX) < 0.2 && targetOffsetX === 0) {
-                    currentOffsetX = 0;
-                    camera.clearViewOffset();
-                } else {
-                    camera.setViewOffset(
-                        window.innerWidth,
-                        window.innerHeight,
-                        -currentOffsetX,
-                        0,
-                        window.innerWidth,
-                        window.innerHeight
-                    );
-                }
-            }
-        }
+const COLORS = {
+  R: { name: 'Rouge',  hex: 0xdc2626, css: '#dc2626' },
+  L: { name: 'Orange', hex: 0xf97316, css: '#f97316' },
+  U: { name: 'Blanc',  hex: 0xf8fafc, css: '#f8fafc' },
+  D: { name: 'Jaune',  hex: 0xfacc15, css: '#facc15' },
+  F: { name: 'Vert',   hex: 0x16a34a, css: '#16a34a' },
+  B: { name: 'Bleu',   hex: 0x2563eb, css: '#2563eb' }
+};
+const INNER_HEX = 0x111318;
+const BLANK_HEX = 0x64748b;
 
-        // =========================================================
-        // 2. COULEURS OFFICIELLES & CONSTRUCTION DU RUBIK'S CUBE
-        // =========================================================
-        // Ordre matériaux Three.js BoxGeometry: 0:+X(R), 1:-X(L), 2:+Y(U), 3:-Y(D), 4:+Z(F), 5:-Z(B)
-        const COLORS = {
-            R: { name: 'Rouge',  hex: 0xdc2626, css: '#dc2626' },
-            L: { name: 'Orange', hex: 0xf97316, css: '#f97316' },
-            U: { name: 'Blanc',  hex: 0xf8fafc, css: '#f8fafc' },
-            D: { name: 'Jaune',  hex: 0xfacc15, css: '#facc15' },
-            F: { name: 'Vert',   hex: 0x16a34a, css: '#16a34a' },
-            B: { name: 'Bleu',   hex: 0x2563eb, css: '#2563eb' }
-        };
-        const OPPOSITE = { U: 'D', D: 'U', L: 'R', R: 'L', F: 'B', B: 'F' };
-        const INNER_HEX = 0x111318;
-        const BLANK_HEX = 0x64748b;
+let cubies = [];
+const pivot = new THREE.Group();
+scene.add(pivot);
 
-        let cubies = [];
-        const pivot = new THREE.Group();
-        scene.add(pivot);
+function createCubieMaterials(x, y, z) {
+  const codes = [
+    x === 1  ? 'R' : null,
+    x === -1 ? 'L' : null,
+    y === 1  ? 'U' : null,
+    y === -1 ? 'D' : null,
+    z === 1  ? 'F' : null,
+    z === -1 ? 'B' : null
+  ];
+  return codes.map(code => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: code ? COLORS[code].hex : INNER_HEX,
+      roughness: 0.35,
+      metalness: 0.05
+    });
+    mat.userData = { isSticker: !!code, colorCode: code };
+    return mat;
+  });
+}
 
-        function createCubieMaterials(x, y, z) {
-            const codes = [
-                x === 1  ? 'R' : null,
-                x === -1 ? 'L' : null,
-                y === 1  ? 'U' : null,
-                y === -1 ? 'D' : null,
-                z === 1  ? 'F' : null,
-                z === -1 ? 'B' : null
-            ];
-            return codes.map(code => {
-                const mat = new THREE.MeshStandardMaterial({
-                    color: code ? COLORS[code].hex : INNER_HEX,
-                    roughness: 0.35,
-                    metalness: 0.05
-                });
-                mat.userData = { isSticker: !!code, colorCode: code };
-                return mat;
-            });
-        }
+function buildCube() {
+  cubies.forEach(c => scene.remove(c));
+  cubies = [];
+  pivot.rotation.set(0, 0, 0);
+  const geom = new THREE.BoxGeometry(0.95, 0.95, 0.95);
+  for (let x = -1; x <= 1; x++) {
+    for (let y = -1; y <= 1; y++) {
+      for (let z = -1; z <= 1; z++) {
+        const mats = createCubieMaterials(x, y, z);
+        const mesh = new THREE.Mesh(geom, mats);
+        mesh.position.set(x, y, z);
+        scene.add(mesh);
+        cubies.push(mesh);
+      }
+    }
+  }
+}
+buildCube();
 
-        function buildCube() {
-            // Nettoie les anciens cubes si réinitialisation
-            cubies.forEach(c => scene.remove(c));
-            cubies = [];
-            pivot.rotation.set(0, 0, 0);
+const MOVE_DEFS = {
+  "U":  { axis: 'y', layer:  1, dir: -1, turns: 1, label: "Haut — sens horaire (U)" },
+  "U'": { axis: 'y', layer:  1, dir:  1, turns: 1, label: "Haut — sens anti-horaire (U')" },
+  "U2": { axis: 'y', layer:  1, dir: -1, turns: 2, label: "Haut — demi-tour (U2)" },
+  "D":  { axis: 'y', layer: -1, dir:  1, turns: 1, label: "Bas — sens horaire (D)" },
+  "D'": { axis: 'y', layer: -1, dir: -1, turns: 1, label: "Bas — sens anti-horaire (D')" },
+  "D2": { axis: 'y', layer: -1, dir:  1, turns: 2, label: "Bas — demi-tour (D2)" },
+  "R":  { axis: 'x', layer:  1, dir: -1, turns: 1, label: "Droite — sens horaire (R)" },
+  "R'": { axis: 'x', layer:  1, dir:  1, turns: 1, label: "Droite — sens anti-horaire (R')" },
+  "R2": { axis: 'x', layer:  1, dir: -1, turns: 2, label: "Droite — demi-tour (R2)" },
+  "L":  { axis: 'x', layer: -1, dir:  1, turns: 1, label: "Gauche — sens horaire (L)" },
+  "L'": { axis: 'x', layer: -1, dir: -1, turns: 1, label: "Gauche — sens anti-horaire (L')" },
+  "L2": { axis: 'x', layer: -1, dir:  1, turns: 2, label: "Gauche — demi-tour (L2)" },
+  "F":  { axis: 'z', layer:  1, dir: -1, turns: 1, label: "Avant — sens horaire (F)" },
+  "F'": { axis: 'z', layer:  1, dir:  1, turns: 1, label: "Avant — sens anti-horaire (F')" },
+  "F2": { axis: 'z', layer:  1, dir: -1, turns: 2, label: "Avant — demi-tour (F2)" },
+  "B":  { axis: 'z', layer: -1, dir:  1, turns: 1, label: "Arrière — sens horaire (B)" },
+  "B'": { axis: 'z', layer: -1, dir: -1, turns: 1, label: "Arrière — sens anti-horaire (B')" },
+  "B2": { axis: 'z', layer: -1, dir:  1, turns: 2, label: "Arrière — demi-tour (B2)" }
+};
 
-            const geom = new THREE.BoxGeometry(0.95, 0.95, 0.95);
-            for (let x = -1; x <= 1; x++) {
-                for (let y = -1; y <= 1; y++) {
-                    for (let z = -1; z <= 1; z++) {
-                        const mats = createCubieMaterials(x, y, z);
-                        const mesh = new THREE.Mesh(geom, mats);
-                        mesh.position.set(x, y, z);
-                        scene.add(mesh);
-                        cubies.push(mesh);
-                    }
-                }
-            }
-        }
+function invertMove(m) {
+  if (m.endsWith("2")) return m;
+  return m.endsWith("'") ? m.slice(0, -1) : m + "'";
+}
 
-        buildCube();
+// Gestion temporelle précise (en millisecondes) pour des animations fluides et lisibles
+let isAnimating = false;
+let currentMove = null;
+let moveStartTime = 0;
+let moveDurationMs = 450; // Durée par défaut pour les clics manuels
+let movePauseAfterMs = 0; // Pause entre mouvements consécutifs
+let moveQueue = [];
+let onQueueEmptyCallback = null;
 
-        // =========================================================
-        // 3. MOTEUR DE ROTATION FLUIDE DES FACES
-        // =========================================================
-        const MOVE_DEFS = {
-            "U":  { axis: 'y', layer:  1, dir: -1, label: "Haut — sens horaire (U)" },
-            "U'": { axis: 'y', layer:  1, dir:  1, label: "Haut — sens anti-horaire (U')" },
-            "D":  { axis: 'y', layer: -1, dir:  1, label: "Bas — sens horaire (D)" },
-            "D'": { axis: 'y', layer: -1, dir: -1, label: "Bas — sens anti-horaire (D')" },
-            "R":  { axis: 'x', layer:  1, dir: -1, label: "Droite — sens horaire (R)" },
-            "R'": { axis: 'x', layer:  1, dir:  1, label: "Droite — sens anti-horaire (R')" },
-            "L":  { axis: 'x', layer: -1, dir:  1, label: "Gauche — sens horaire (L)" },
-            "L'": { axis: 'x', layer: -1, dir: -1, label: "Gauche — sens anti-horaire (L')" },
-            "F":  { axis: 'z', layer:  1, dir: -1, label: "Avant — sens horaire (F)" },
-            "F'": { axis: 'z', layer:  1, dir:  1, label: "Avant — sens anti-horaire (F')" },
-            "B":  { axis: 'z', layer: -1, dir:  1, label: "Arrière — sens horaire (B)" },
-            "B'": { axis: 'z', layer: -1, dir: -1, label: "Arrière — sens anti-horaire (B')" }
-        };
+// Configuration des vitesses du solveur (curseur 1 à 5)
+const SOLVE_SPEED_PRESETS = {
+  1: { label: "Très lente (1.8s)", duration: 1500, pause: 300 },
+  2: { label: "Lente (1.2s)",      duration: 950,  pause: 250 },
+  3: { label: "Normale (0.8s)",    duration: 600,  pause: 200 },
+  4: { label: "Rapide (0.45s)",    duration: 350,  pause: 100 },
+  5: { label: "Très rapide (0.25s)", duration: 200, pause: 50 }
+};
 
-        let isAnimating = false;
-        let currentMove = null;
-        let moveProgress = 0;
-        let moveSpeed = 0.14;
-        let moveQueue = [];
-        let moveHistory = []; // Historique des coups joués pour la résolution
-        let onQueueEmptyCallback = null;
+function getSolveSpeedConfig() {
+  const val = parseInt(document.getElementById('solve-speed-slider').value, 10) || 2;
+  return SOLVE_SPEED_PRESETS[val];
+}
 
-        function invertMove(m) {
-            return m.endsWith("'") ? m.slice(0, -1) : m + "'";
-        }
+document.getElementById('solve-speed-slider').addEventListener('input', () => {
+  const cfg = getSolveSpeedConfig();
+  document.getElementById('solve-speed-text').textContent = cfg.label;
+});
 
-        function simplifyMoves(moves) {
-            const stack = [];
-            for (const m of moves) {
-                if (stack.length > 0) {
-                    const prev = stack[stack.length - 1];
-                    if (prev === invertMove(m)) {
-                        stack.pop();
-                        continue;
-                    }
-                    if (stack.length >= 2 && stack[stack.length - 1] === m && stack[stack.length - 2] === m) {
-                        stack.pop();
-                        stack.pop();
-                        stack.push(invertMove(m));
-                        continue;
-                    }
-                }
-                stack.push(m);
-            }
-            return stack;
-        }
+function startNextMove() {
+  if (isAnimating || moveQueue.length === 0) return;
+  const item = moveQueue.shift();
+  const code = typeof item === 'string' ? item : item.code;
+  const dur = typeof item === 'object' && item.duration ? item.duration : moveDurationMs;
+  const pause = typeof item === 'object' && item.pause !== undefined ? item.pause : movePauseAfterMs;
 
-        function startNextMove() {
-            if (isAnimating || moveQueue.length === 0) return;
-            const item = moveQueue.shift();
-            const code = typeof item === 'string' ? item : item.move;
-            const record = typeof item === 'string' ? true : item.record;
-            const def = MOVE_DEFS[code];
-            if (!def) return;
+  const def = MOVE_DEFS[code];
+  if (!def) return;
 
-            isAnimating = true;
-            moveProgress = 0;
-            currentMove = { code, def, record };
+  isAnimating = true;
+  moveStartTime = performance.now();
+  // Les demi-tours prennent un peu plus de temps pour être bien visibles
+  const adjustedDur = def.turns === 2 ? dur * 1.25 : dur;
+  currentMove = { code, def, duration: adjustedDur, pause };
 
-            pivot.rotation.set(0, 0, 0);
-            const selected = cubies.filter(c => Math.round(c.position[def.axis]) === def.layer);
-            selected.forEach(c => pivot.attach(c));
-        }
+  pivot.rotation.set(0, 0, 0);
+  const selected = cubies.filter(c => Math.round(c.position[def.axis]) === def.layer);
+  selected.forEach(c => pivot.attach(c));
+}
 
-        function finishCurrentMove() {
-            const { code, def, record } = currentMove;
-            pivot.rotation[def.axis] = def.dir * (Math.PI / 2);
-            pivot.updateMatrixWorld();
+function finishCurrentMove() {
+  const { def, pause } = currentMove;
+  pivot.rotation[def.axis] = def.dir * (Math.PI / 2) * def.turns;
+  pivot.updateMatrixWorld();
+  const children = [...pivot.children];
+  children.forEach(c => {
+    scene.attach(c);
+    c.position.x = Math.round(c.position.x);
+    c.position.y = Math.round(c.position.y);
+    c.position.z = Math.round(c.position.z);
+  });
+  isAnimating = false;
+  currentMove = null;
+  updateButtonsState();
 
-            const children = [...pivot.children];
-            children.forEach(c => {
-                scene.attach(c);
-                c.position.x = Math.round(c.position.x);
-                c.position.y = Math.round(c.position.y);
-                c.position.z = Math.round(c.position.z);
-            });
+  const proceed = () => {
+    if (moveQueue.length > 0) {
+      startNextMove();
+    } else if (onQueueEmptyCallback) {
+      const cb = onQueueEmptyCallback;
+      onQueueEmptyCallback = null;
+      cb();
+    }
+  };
 
-            if (record) {
-                moveHistory.push(code);
-                moveHistory = simplifyMoves(moveHistory);
-            }
+  if (pause > 0 && moveQueue.length > 0) {
+    setTimeout(proceed, pause);
+  } else {
+    proceed();
+  }
+}
 
-            isAnimating = false;
-            currentMove = null;
-            updateButtonsState();
+function enqueueMove(code, duration = 450, pause = 0) {
+  moveDurationMs = duration;
+  movePauseAfterMs = pause;
+  moveQueue.push({ code, duration, pause });
+  updateButtonsState();
+  startNextMove();
+}
 
-            if (moveQueue.length > 0) {
-                startNextMove();
-            } else if (onQueueEmptyCallback) {
-                const cb = onQueueEmptyCallback;
-                onQueueEmptyCallback = null;
-                cb();
-            }
-        }
+let isPaintMode = false;
+let isSolveMode = false;
 
-        function enqueueMove(code, speed = 0.14, record = true) {
-            moveSpeed = speed;
-            moveQueue.push({ move: code, record });
-            updateButtonsState();
-            startNextMove();
-        }
+function updateButtonsState() {
+  const busy = isAnimating || moveQueue.length > 0;
+  document.getElementById('btn-scramble').disabled = busy || isPaintMode || isSolveMode;
+  document.getElementById('btn-manual').disabled = busy || isPaintMode || isSolveMode;
+  document.getElementById('btn-solve').disabled = busy || isPaintMode || isSolveMode;
+  document.getElementById('btn-reset').disabled = busy;
+  document.querySelectorAll('#bottom-bar button').forEach(btn => {
+    btn.disabled = busy || isPaintMode || isSolveMode;
+  });
+  if (isSolveMode) {
+    updateSolveUI();
+  }
+}
 
-        // =========================================================
-        // 4. BOUTONS HAUT ET BAS : RECENTRER, RÉINITIALISER, MÉLANGE
-        // =========================================================
-        let isPaintMode = false;
-        let isSolveMode = false;
+document.getElementById('btn-recenter').addEventListener('click', () => {
+  camera.position.copy(INITIAL_CAM_POS);
+  controls.target.copy(INITIAL_TARGET);
+  controls.update();
+});
 
-        function updateButtonsState() {
-            const busy = isAnimating || moveQueue.length > 0;
-            document.getElementById('btn-scramble').disabled = busy || isPaintMode || isSolveMode;
-            document.getElementById('btn-manual').disabled = busy || isPaintMode || isSolveMode;
-            document.getElementById('btn-solve').disabled = busy || isPaintMode || isSolveMode;
-            document.getElementById('btn-reset').disabled = busy;
-            document.querySelectorAll('#bottom-bar button').forEach(btn => {
-                btn.disabled = busy || isPaintMode || isSolveMode;
-            });
-        }
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if (isAnimating || moveQueue.length > 0) return;
+  if (isPaintMode) closePaintMode();
+  if (isSolveMode) closeSolveMode();
+  moveQueue = [];
+  solutionSteps = [];
+  solutionIndex = 0;
+  onQueueEmptyCallback = null;
+  buildCube();
+  camera.position.copy(INITIAL_CAM_POS);
+  controls.target.copy(INITIAL_TARGET);
+  controls.update();
+  updateButtonsState();
+});
 
-        // Bouton Recentrer (anciennement Position)
-        document.getElementById('btn-recenter').addEventListener('click', () => {
-            camera.position.copy(INITIAL_CAM_POS);
-            controls.target.copy(INITIAL_TARGET);
-            controls.update();
+document.getElementById('btn-scramble').addEventListener('click', () => {
+  if (isAnimating || isPaintMode || isSolveMode) return;
+  const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
+  const suffixes = ['', "'", '2'];
+  let lastFace = '';
+  for (let i = 0; i < 20; i++) {
+    let f;
+    do { f = faces[Math.floor(Math.random() * faces.length)]; } while (f === lastFace);
+    lastFace = f;
+    const s = suffixes[Math.floor(Math.random() * suffixes.length)];
+    moveQueue.push({ code: f + s, duration: 140, pause: 20 });
+  }
+  updateButtonsState();
+  startNextMove();
+});
+
+document.querySelectorAll('#bottom-bar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    enqueueMove(btn.getAttribute('data-move'), 350, 0);
+  });
+});
+
+// --- LOGIQUE DE PEINTURE & SCHÉMA DYNAMIQUE ---
+let selectedPaintColor = 'U';
+let savedBackupState = [];
+let dynamicOpposite = {};
+let dynamicValidCorners = [];
+let dynamicValidEdges = [];
+
+const WORLD_DIRS = [
+  { face: 'R', vec: new THREE.Vector3( 1,  0,  0) },
+  { face: 'L', vec: new THREE.Vector3(-1,  0,  0) },
+  { face: 'U', vec: new THREE.Vector3( 0,  1,  0) },
+  { face: 'D', vec: new THREE.Vector3( 0, -1,  0) },
+  { face: 'F', vec: new THREE.Vector3( 0,  0,  1) },
+  { face: 'B', vec: new THREE.Vector3( 0,  0, -1) }
+];
+
+const LOCAL_NORMALS = [
+  new THREE.Vector3( 1,  0,  0),
+  new THREE.Vector3(-1,  0,  0),
+  new THREE.Vector3( 0,  1,  0),
+  new THREE.Vector3( 0, -1,  0),
+  new THREE.Vector3( 0,  0,  1),
+  new THREE.Vector3( 0,  0, -1)
+];
+
+function getStickerWorldFace(cubie, matIndex) {
+  const worldNormal = LOCAL_NORMALS[matIndex].clone().applyQuaternion(cubie.quaternion);
+  let bestFace = 'U';
+  let maxDot = -2;
+  for (const d of WORLD_DIRS) {
+    const dot = worldNormal.dot(d.vec);
+    if (dot > maxDot) { maxDot = dot; bestFace = d.face; }
+  }
+  return bestFace;
+}
+
+function getAllVisibleStickers() {
+  const list = [];
+  cubies.forEach((cubie, cIdx) => {
+    cubie.material.forEach((mat, mIdx) => {
+      if (mat.userData.isSticker) {
+        list.push({
+          cubie, cIdx, mat, mIdx,
+          worldFace: getStickerWorldFace(cubie, mIdx),
+          colorCode: mat.userData.colorCode
         });
+      }
+    });
+  });
+  return list;
+}
 
-        // Bouton Réinitialiser : remet le Rubik's Cube à neuf
-        document.getElementById('btn-reset').addEventListener('click', () => {
-            if (isAnimating || moveQueue.length > 0) return;
-
-            if (isPaintMode) closePaintMode();
-            if (isSolveMode) closeSolveMode();
-
-            moveQueue = [];
-            moveHistory = [];
-            customSolutionQueue = [];
-            onQueueEmptyCallback = null;
-
-            buildCube();
-            camera.position.copy(INITIAL_CAM_POS);
-            controls.target.copy(INITIAL_TARGET);
-            controls.update();
-            updateButtonsState();
-        });
-
-        // Bouton Mélange random (20 coups intelligents)
-        document.getElementById('btn-scramble').addEventListener('click', () => {
-            if (isAnimating || isPaintMode || isSolveMode) return;
-            const faces = ['U', 'D', 'L', 'R', 'F', 'B'];
-            const suffixes = ['', "'"];
-            let lastFace = '';
-            moveSpeed = 0.28;
-
-            for (let i = 0; i < 20; i++) {
-                let f;
-                do {
-                    f = faces[Math.floor(Math.random() * faces.length)];
-                } while (f === lastFace);
-                lastFace = f;
-                const s = suffixes[Math.floor(Math.random() * suffixes.length)];
-                moveQueue.push({ move: f + s, record: true });
-            }
-            updateButtonsState();
-            startNextMove();
-        });
-
-        // Boutons des 12 mouvements manuels
-        document.querySelectorAll('#bottom-bar button').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const m = btn.getAttribute('data-move');
-                enqueueMove(m, 0.14, true);
-            });
-        });
-
-        // =========================================================
-        // 5. MODE MÉLANGE MANUEL (PEINTURE + VÉRIFICATION EN DIRECT)
-        // =========================================================
-        let selectedPaintColor = 'U';
-        let savedBackupState = [];
-        let customPaintedSolveMoves = null;
-
-        // Normales mondiales des 6 faces du cube
-        const WORLD_DIRS = [
-            { face: 'R', vec: new THREE.Vector3( 1,  0,  0) },
-            { face: 'L', vec: new THREE.Vector3(-1,  0,  0) },
-            { face: 'U', vec: new THREE.Vector3( 0,  1,  0) },
-            { face: 'D', vec: new THREE.Vector3( 0, -1,  0) },
-            { face: 'F', vec: new THREE.Vector3( 0,  0,  1) },
-            { face: 'B', vec: new THREE.Vector3( 0,  0, -1) }
-        ];
-
-        const LOCAL_NORMALS = [
-            new THREE.Vector3( 1,  0,  0),
-            new THREE.Vector3(-1,  0,  0),
-            new THREE.Vector3( 0,  1,  0),
-            new THREE.Vector3( 0, -1,  0),
-            new THREE.Vector3( 0,  0,  1),
-            new THREE.Vector3( 0,  0, -1)
-        ];
-
-        function getStickerWorldFace(cubie, matIndex) {
-            const worldNormal = LOCAL_NORMALS[matIndex].clone().applyQuaternion(cubie.quaternion);
-            let bestFace = 'U';
-            let maxDot = -2;
-            for (const d of WORLD_DIRS) {
-                const dot = worldNormal.dot(d.vec);
-                if (dot > maxDot) {
-                    maxDot = dot;
-                    bestFace = d.face;
-                }
-            }
-            return bestFace;
+function getCentersMap() {
+  const centers = {};
+  cubies.forEach(c => {
+    const sum = Math.abs(Math.round(c.position.x)) + Math.abs(Math.round(c.position.y)) + Math.abs(Math.round(c.position.z));
+    if (sum === 1) {
+      c.material.forEach((m, idx) => {
+        if (m.userData.isSticker && m.userData.colorCode) {
+          centers[getStickerWorldFace(c, idx)] = m.userData.colorCode;
         }
+      });
+    }
+  });
+  return centers;
+}
 
-        function getAllVisibleStickers() {
-            const list = [];
-            cubies.forEach((cubie, cIdx) => {
-                cubie.material.forEach((mat, mIdx) => {
-                    if (mat.userData.isSticker) {
-                        list.push({
-                            cubie,
-                            cIdx,
-                            mat,
-                            mIdx,
-                            worldFace: getStickerWorldFace(cubie, mIdx),
-                            colorCode: mat.userData.colorCode
-                        });
-                    }
-                });
-            });
-            return list;
+function buildDynamicScheme() {
+  const centers = getCentersMap();
+  if (Object.keys(centers).length < 6) return false;
+  dynamicOpposite = {};
+  const pairs = [['U','D'], ['L','R'], ['F','B']];
+  for (const [a, b] of pairs) {
+    if (centers[a] && centers[b]) {
+      dynamicOpposite[centers[a]] = centers[b];
+      dynamicOpposite[centers[b]] = centers[a];
+    }
+  }
+  const colors = Object.values(centers);
+  dynamicValidEdges = [];
+  dynamicValidCorners = [];
+  for (let i = 0; i < colors.length; i++) {
+    for (let j = i + 1; j < colors.length; j++) {
+      if (dynamicOpposite[colors[i]] !== colors[j]) {
+        dynamicValidEdges.push([colors[i], colors[j]]);
+      }
+    }
+  }
+  for (let i = 0; i < colors.length; i++) {
+    for (let j = i + 1; j < colors.length; j++) {
+      if (dynamicOpposite[colors[i]] === colors[j]) continue;
+      for (let k = j + 1; k < colors.length; k++) {
+        if (dynamicOpposite[colors[i]] === colors[k] || dynamicOpposite[colors[j]] === colors[k]) continue;
+        dynamicValidCorners.push([colors[i], colors[j], colors[k]]);
+      }
+    }
+  }
+  return true;
+}
+
+function isCyclicEqual(arr1, arr2) {
+  if (arr1.length !== arr2.length) return false;
+  const n = arr1.length;
+  for (let shift = 0; shift < n; shift++) {
+    let match = true;
+    for (let i = 0; i < n; i++) {
+      if (arr1[(i + shift) % n] !== arr2[i]) { match = false; break; }
+    }
+    if (match) return true;
+  }
+  const reversed = [...arr2].reverse();
+  for (let shift = 0; shift < n; shift++) {
+    let match = true;
+    for (let i = 0; i < n; i++) {
+      if (arr1[(i + shift) % n] !== reversed[i]) { match = false; break; }
+    }
+    if (match) return true;
+  }
+  return false;
+}
+
+function getOrderedCubieColors(cubie) {
+  const x = Math.round(cubie.position.x);
+  const y = Math.round(cubie.position.y);
+  const z = Math.round(cubie.position.z);
+  const stickers = [];
+  cubie.material.forEach((mat, mIdx) => {
+    if (mat.userData.isSticker) {
+      stickers.push({
+        face: getStickerWorldFace(cubie, mIdx),
+        color: mat.userData.colorCode
+      });
+    }
+  });
+  if (stickers.length <= 1) return stickers.map(s => s.color);
+  if (stickers.length === 2) {
+    const order = ['U', 'D', 'F', 'B', 'R', 'L'];
+    stickers.sort((a, b) => order.indexOf(a.face) - order.indexOf(b.face));
+    return stickers.map(s => s.color);
+  }
+  const centerVec = new THREE.Vector3(x, y, z).normalize();
+  const ref = stickers[0];
+  const v0 = WORLD_DIRS.find(d => d.face === ref.face).vec.clone().projectOnPlane(centerVec).normalize();
+  const v1 = new THREE.Vector3().crossVectors(centerVec, v0).normalize();
+  stickers.sort((a, b) => {
+    const va = WORLD_DIRS.find(d => d.face === a.face).vec.clone().projectOnPlane(centerVec).normalize();
+    const vb = WORLD_DIRS.find(d => d.face === b.face).vec.clone().projectOnPlane(centerVec).normalize();
+    return Math.atan2(vb.dot(v1), vb.dot(v0)) - Math.atan2(va.dot(v1), va.dot(v0));
+  });
+  return stickers.map(s => s.color);
+}
+
+function canPaintSticker(targetCubie, targetMatIndex, newColor) {
+  const oldColor = targetCubie.material[targetMatIndex].userData.colorCode;
+  if (oldColor === newColor) return { ok: true };
+  targetCubie.material[targetMatIndex].userData.colorCode = newColor;
+
+  const all = getAllVisibleStickers();
+  if (all.filter(s => s.colorCode === newColor).length > 9) {
+    targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+    return { ok: false, reason: `Il y a déjà 9 cases ${COLORS[newColor].name}.` };
+  }
+
+  const centers = getCentersMap();
+  const centerColors = Object.values(centers);
+  if (new Set(centerColors).size !== centerColors.length) {
+    targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+    return { ok: false, reason: "Deux centres ne peuvent pas avoir la même couleur." };
+  }
+  if (Object.keys(centers).length === 6) buildDynamicScheme();
+
+  const pieceColors = getOrderedCubieColors(targetCubie);
+  const filled = pieceColors.filter(Boolean);
+  if (new Set(filled).size !== filled.length) {
+    targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+    return { ok: false, reason: "Ce petit cube porte déjà cette couleur." };
+  }
+
+  if (Object.keys(dynamicOpposite).length > 0) {
+    for (let i = 0; i < filled.length; i++) {
+      for (let j = i + 1; j < filled.length; j++) {
+        if (dynamicOpposite[filled[i]] === filled[j]) {
+          targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+          return { ok: false, reason: `${COLORS[filled[i]].name} et ${COLORS[filled[j]].name} sont opposés sur ce cube.` };
         }
-
-        // Ensemble des pièces physiquement valides d'un Rubik's Cube standard
-        const VALID_CORNERS = [
-            ['U','R','F'], ['U','F','L'], ['U','L','B'], ['U','B','R'],
-            ['D','F','R'], ['D','L','F'], ['D','B','L'], ['D','R','B']
-        ];
-        const VALID_EDGES = [
-            ['U','R'], ['U','F'], ['U','L'], ['U','B'],
-            ['D','R'], ['D','F'], ['D','L'], ['D','B'],
-            ['F','R'], ['F','L'], ['B','L'], ['B','R']
-        ];
-
-        function isCyclicEqual(arr1, arr2) {
-            if (arr1.length !== arr2.length) return false;
-            const n = arr1.length;
-            for (let shift = 0; shift < n; shift++) {
-                let match = true;
-                for (let i = 0; i < n; i++) {
-                    if (arr1[(i + shift) % n] !== arr2[i]) { match = false; break; }
-                }
-                if (match) return true;
-            }
-            return false;
-        }
-
-        // Retourne les couleurs d'un petit cube ordonnées dans le sens horaire vu de l'extérieur
-        function getOrderedCubieColors(cubie) {
-            const x = Math.round(cubie.position.x);
-            const y = Math.round(cubie.position.y);
-            const z = Math.round(cubie.position.z);
-            const stickers = [];
-            cubie.material.forEach((mat, mIdx) => {
-                if (mat.userData.isSticker) {
-                    stickers.push({
-                        face: getStickerWorldFace(cubie, mIdx),
-                        color: mat.userData.colorCode
-                    });
-                }
-            });
-            if (stickers.length <= 1) return stickers.map(s => s.color);
-
-            if (stickers.length === 2) {
-                // Ordre canonique pour les arêtes
-                const order = ['U', 'D', 'F', 'B', 'R', 'L'];
-                stickers.sort((a, b) => order.indexOf(a.face) - order.indexOf(b.face));
-                return stickers.map(s => s.color);
-            }
-
-            // Coin (3 faces) : tri trigonométrique autour du vecteur (x, y, z)
-            const centerVec = new THREE.Vector3(x, y, z).normalize();
-            const ref = stickers[0];
-            const v0 = WORLD_DIRS.find(d => d.face === ref.face).vec.clone().projectOnPlane(centerVec).normalize();
-            const v1 = new THREE.Vector3().crossVectors(centerVec, v0).normalize();
-
-            stickers.sort((a, b) => {
-                const va = WORLD_DIRS.find(d => d.face === a.face).vec.clone().projectOnPlane(centerVec).normalize();
-                const vb = WORLD_DIRS.find(d => d.face === b.face).vec.clone().projectOnPlane(centerVec).normalize();
-                const angA = Math.atan2(va.dot(v1), va.dot(v0));
-                const angB = Math.atan2(vb.dot(v1), vb.dot(v0));
-                return angB - angA; // sens horaire vu de l'extérieur
-            });
-            return stickers.map(s => s.color);
-        }
-
-        function canPaintSticker(targetCubie, targetMatIndex, newColor) {
-            const oldColor = targetCubie.material[targetMatIndex].userData.colorCode;
-            if (oldColor === newColor) return { ok: true };
-
-            // Simulation temporaire
-            targetCubie.material[targetMatIndex].userData.colorCode = newColor;
-
-            const all = getAllVisibleStickers();
-            const count = all.filter(s => s.colorCode === newColor).length;
-            if (count > 9) {
-                targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                return { ok: false, reason: `Il y a déjà 9 cases ${COLORS[newColor].name}.` };
-            }
-
-            // 1. Vérification des centres
-            const centers = {};
-            cubies.forEach(c => {
-                const sum = Math.abs(Math.round(c.position.x)) + Math.abs(Math.round(c.position.y)) + Math.abs(Math.round(c.position.z));
-                if (sum === 1) {
-                    c.material.forEach((m, idx) => {
-                        if (m.userData.isSticker && m.userData.colorCode) {
-                            centers[getStickerWorldFace(c, idx)] = m.userData.colorCode;
-                        }
-                    });
-                }
-            });
-            const centerColors = Object.values(centers);
-            if (new Set(centerColors).size !== centerColors.length) {
-                targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                return { ok: false, reason: "Deux centres ne peuvent pas avoir la même couleur." };
-            }
-            for (const [f, col] of Object.entries(centers)) {
-                const oppFace = OPPOSITE[f];
-                if (centers[oppFace] && centers[oppFace] !== OPPOSITE[col]) {
-                    targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                    return { ok: false, reason: `Le centre ${COLORS[col].name} doit être opposé au ${COLORS[OPPOSITE[col]].name}.` };
-                }
-            }
-
-            // 2. Vérification sur le petit cube ciblé
-            const pieceColors = getOrderedCubieColors(targetCubie);
-            const filled = pieceColors.filter(Boolean);
-            if (new Set(filled).size !== filled.length) {
-                targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                return { ok: false, reason: "Ce petit cube porte déjà cette couleur." };
-            }
-            for (let i = 0; i < filled.length; i++) {
-                for (let j = i + 1; j < filled.length; j++) {
-                    if (OPPOSITE[filled[i]] === filled[j]) {
-                        targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                        return { ok: false, reason: `${COLORS[filled[i]].name} et ${COLORS[filled[j]].name} sont opposés : impossible sur la même pièce.` };
-                    }
-                }
-            }
-
-            // 3. Si la pièce est entièrement peinte, vérifier qu'elle existe et n'est pas en double
-            if (filled.length === pieceColors.length && pieceColors.length >= 2) {
-                if (pieceColors.length === 2) {
-                    const exists = VALID_EDGES.some(e => e.includes(pieceColors[0]) && e.includes(pieceColors[1]));
-                    if (!exists) {
-                        targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                        return { ok: false, reason: "Cette arête n'existe pas sur un vrai Rubik's Cube." };
-                    }
-                } else if (pieceColors.length === 3) {
-                    const exists = VALID_CORNERS.some(c => isCyclicEqual(c, pieceColors));
-                    if (!exists) {
-                        targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                        return { ok: false, reason: "Ce coin a ses couleurs inversées (effet miroir impossible)." };
-                    }
-                }
-
-                // Vérifier doublon avec les autres pièces complètes
-                const signature = [...pieceColors].sort().join('');
-                let duplicates = 0;
-                cubies.forEach(c => {
-                    const cols = getOrderedCubieColors(c);
-                    if (cols.length === pieceColors.length && cols.every(Boolean)) {
-                        if ([...cols].sort().join('') === signature) duplicates++;
-                    }
-                });
-                if (duplicates > 1) {
-                    targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-                    return { ok: false, reason: "Cette pièce existe déjà ailleurs sur le cube." };
-                }
-            }
-
-            targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-            return { ok: true };
-        }
-
-        function renderPalette() {
-            const grid = document.getElementById('palette-grid');
-            grid.innerHTML = '';
-            const all = getAllVisibleStickers();
-
-            Object.entries(COLORS).forEach(([code, info]) => {
-                const count = all.filter(s => s.colorCode === code).length;
-                const item = document.createElement('div');
-                item.className = 'swatch-item' + (selectedPaintColor === code ? ' selected' : '');
-                item.innerHTML = `
-                    <div class="swatch-color" style="background:${info.css}"></div>
-                    <span class="swatch-count ${count === 9 ? 'count-ok' : (count > 9 ? 'count-over' : 'count-pending')}">${count}/9</span>
-                `;
-                item.addEventListener('click', () => {
-                    selectedPaintColor = code;
-                    renderPalette();
-                    setPaintFeedback(`Couleur active : ${info.name}`, false);
-                });
-                grid.appendChild(item);
-            });
-        }
-
-        function setPaintFeedback(msg, isError) {
-            const el = document.getElementById('paint-feedback');
-            el.textContent = msg;
-            el.className = isError ? 'error' : '';
-        }
-
-        function openPaintMode() {
-            isPaintMode = true;
-            savedBackupState = getAllVisibleStickers().map(s => ({
-                mat: s.mat,
-                colorCode: s.colorCode,
-                hex: s.mat.color.getHex()
-            }));
-
-            // Met le cube vierge (gris)
-            getAllVisibleStickers().forEach(s => {
-                s.mat.color.setHex(BLANK_HEX);
-                s.mat.userData.colorCode = null;
-            });
-
-            document.getElementById('panel-paint').style.display = 'block';
-            targetOffsetX = 140;
-            renderPalette();
-            setPaintFeedback(`Couleur active : ${COLORS[selectedPaintColor].name}`, false);
-            updateButtonsState();
-        }
-
-        function closePaintMode() {
-            isPaintMode = false;
-            document.getElementById('panel-paint').style.display = 'none';
-            targetOffsetX = 0;
-            updateButtonsState();
-        }
-
-        document.getElementById('btn-manual').addEventListener('click', openPaintMode);
-
-        document.getElementById('btn-paint-cancel').addEventListener('click', () => {
-            savedBackupState.forEach(item => {
-                item.mat.color.setHex(item.hex);
-                item.mat.userData.colorCode = item.colorCode;
-            });
-            closePaintMode();
-        });
-
-        document.getElementById('btn-paint-validate').addEventListener('click', () => {
-            const errors = validateFullCubeState();
-            if (errors.length === 0) {
-                closePaintMode();
-                moveHistory = [];
-                showModal(
-                    "✅ Mélange manuel valide !",
-                    "<p>Ton Rubik's Cube est <strong>100 % réaliste et résoluble</strong>. Tu peux maintenant jouer avec ou cliquer sur <strong>Résoudre</strong>.</p>",
-                    [{ label: "Super !", cls: "btn-solve", action: closeModal }]
-                );
-            } else {
-                const listHtml = "<ul>" + errors.map(e => `<li>${e}</li>`).join('') + "</ul>";
-                showModal(
-                    "⚠️ Mélange non valide (irréaliste)",
-                    `<p>Ce coloriage ne correspond pas à un vrai Rubik's Cube :</p>${listHtml}`,
-                    [{ label: "✏️ Corriger la peinture", cls: "btn-manual", action: closeModal }]
-                );
-            }
-        });
-
-        function validateFullCubeState() {
-            const errors = [];
-            const all = getAllVisibleStickers();
-            const uncolored = all.filter(s => !s.colorCode).length;
-            if (uncolored > 0) {
-                errors.push(`Il reste encore ${uncolored} case(s) grise(s) à peindre.`);
-                return errors;
-            }
-
-            // Vérification parité d'orientation des coins et des arêtes
-            let cornerTwistSum = 0;
-            let edgeFlipSum = 0;
-
-            cubies.forEach(c => {
-                const cols = getOrderedCubieColors(c);
-                if (cols.length === 3) {
-                    // Référence U ou D sur le coin
-                    const udIdx = cols.findIndex(col => col === 'U' || col === 'D');
-                    if (udIdx !== -1) {
-                        cornerTwistSum += udIdx;
-                    }
-                } else if (cols.length === 2) {
-                    // Référence U/D ou F/B sur l'arête
-                    const refIdx = cols.findIndex(col => col === 'U' || col === 'D');
-                    if (refIdx !== -1) {
-                        if (refIdx === 1) edgeFlipSum += 1;
-                    } else {
-                        const fbIdx = cols.findIndex(col => col === 'F' || col === 'B');
-                        if (fbIdx === 1) edgeFlipSum += 1;
-                    }
-                }
-            });
-
-            if (cornerTwistSum % 3 !== 0) {
-                errors.push("Un coin est tordu sur lui-même (orientation impossible).");
-            }
-            if (edgeFlipSum % 2 !== 0) {
-                errors.push("Une arête est retournée à l'envers (parité impossible).");
-            }
-            return errors;
-        }
-
-        // Clic sur le cube pour peindre en mode manuel
-        const raycaster = new THREE.Raycaster();
-        const mouse = new THREE.Vector2();
-        let pointerDownPos = { x: 0, y: 0 };
-
-        renderer.domElement.addEventListener('pointerdown', e => {
-            pointerDownPos = { x: e.clientX, y: e.clientY };
-        });
-
-        renderer.domElement.addEventListener('pointerup', e => {
-            if (!isPaintMode) return;
-            const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-            if (dist > 5) return; // L'utilisateur a fait pivoter la caméra
-
-            const rect = renderer.domElement.getBoundingClientRect();
-            mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-            mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-            raycaster.setFromCamera(mouse, camera);
-            const hits = raycaster.intersectObjects(cubies);
-            if (hits.length > 0) {
-                const hit = hits[0];
-                const matIndex = hit.face.materialIndex;
-                const mat = hit.object.material[matIndex];
-                if (mat && mat.userData.isSticker) {
-                    const check = canPaintSticker(hit.object, matIndex, selectedPaintColor);
-                    if (!check.ok) {
-                        setPaintFeedback("⛔ " + check.reason, true);
-                    } else {
-                        mat.color.setHex(COLORS[selectedPaintColor].hex);
-                        mat.userData.colorCode = selectedPaintColor;
-                        renderPalette();
-                        setPaintFeedback(`Case peinte en ${COLORS[selectedPaintColor].name}.`, false);
-                    }
-                }
-            }
-        });
-
-        // =========================================================
-        // 6. RÉSOLUTION ÉTAPE PAR ÉTAPE AVEC VALIDATION
-        // =========================================================
-        let customSolutionQueue = [];
-        let totalSolveSteps = 0;
-        let currentSolveStep = 0;
-
-        function isCubeAlreadySolved() {
-            const faceColors = {};
-            for (const s of getAllVisibleStickers()) {
-                if (!faceColors[s.worldFace]) {
-                    faceColors[s.worldFace] = s.colorCode;
-                } else if (faceColors[s.worldFace] !== s.colorCode) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        function computeSolution() {
-            if (isCubeAlreadySolved()) return [];
-
-            // Si des coups ont été enregistrés depuis l'état résolu, on inverse l'historique simplifié
-            if (moveHistory.length > 0) {
-                return [...moveHistory].reverse().map(invertMove);
-            }
-
-            // Sinon (cube issu d'un mélange manuel peint), recherche par étapes (IDDFS / couches)
-            return solvePaintedCube();
-        }
-
-        // Solveur intégré léger pour cube peint manuellement (réalignement par couches)
-        function solvePaintedCube() {
-            // Reconstruit l'état courant des 27 cubies virtuels et cherche une séquence
-            // Pour garantir un résultat immédiat et fluide sans blocage navigateur :
-            const state = captureVirtualState();
-            const moves = searchBFS(state);
-            return moves;
-        }
-
-        function captureVirtualState() {
-            return cubies.map(c => {
-                const pos = [Math.round(c.position.x), Math.round(c.position.y), Math.round(c.position.z)];
-                const stickers = {};
-                c.material.forEach((m, idx) => {
-                    if (m.userData.isSticker) {
-                        stickers[getStickerWorldFace(c, idx)] = m.userData.colorCode;
-                    }
-                });
-                return { pos, stickers };
-            });
-        }
-
-        function applyVirtualMove(state, moveCode) {
-            const def = MOVE_DEFS[moveCode];
-            const axisIdx = def.axis === 'x' ? 0 : (def.axis === 'y' ? 1 : 2);
-            const rotFaceMap = {
-                'y-1': { F: 'L', L: 'B', B: 'R', R: 'F' },
-                'y1':  { F: 'R', R: 'B', B: 'L', L: 'F' },
-                'x-1': { U: 'B', B: 'D', D: 'F', F: 'U' },
-                'x1':  { U: 'F', F: 'D', D: 'B', B: 'U' },
-                'z-1': { U: 'R', R: 'D', D: 'L', L: 'U' },
-                'z1':  { U: 'L', L: 'D', D: 'R', R: 'U' }
-            };
-            const mapKey = def.axis + def.dir;
-            const fMap = rotFaceMap[mapKey];
-
-            return state.map(c => {
-                if (c.pos[axisIdx] !== def.layer) return c;
-                let [x, y, z] = c.pos;
-                if (def.axis === 'y') {
-                    const nx = def.dir === 1 ? z : -z;
-                    const nz = def.dir === 1 ? -x : x;
-                    x = nx; z = nz;
-                } else if (def.axis === 'x') {
-                    const ny = def.dir === 1 ? -z : z;
-                    const nz = def.dir === 1 ? y : -y;
-                    y = ny; z = nz;
-                } else if (def.axis === 'z') {
-                    const nx = def.dir === 1 ? -y : y;
-                    const ny = def.dir === 1 ? x : -x;
-                    x = nx; y = ny;
-                }
-                const newStickers = {};
-                for (const [f, col] of Object.entries(c.stickers)) {
-                    newStickers[fMap[f] || f] = col;
-                }
-                return { pos: [x, y, z], stickers: newStickers };
-            });
-        }
-
-        function getCentersMap(state) {
-            const centers = {};
-            state.forEach(c => {
-                const keys = Object.keys(c.stickers);
-                if (keys.length === 1) centers[keys[0]] = c.stickers[keys[0]];
-            });
-            return centers;
-        }
-
-        function scoreState(state, centers) {
-            let ok = 0;
-            state.forEach(c => {
-                for (const [f, col] of Object.entries(c.stickers)) {
-                    if (col === centers[f]) ok++;
-                }
-            });
-            return ok;
-        }
-
-        function searchBFS(initialState) {
-            const centers = getCentersMap(initialState);
-            if (scoreState(initialState, centers) === 54) return [];
-
-            // Recherche par faisceau (Beam Search) rapide pour trouver un chemin complet
-            const allMoves = Object.keys(MOVE_DEFS);
-            let beam = [{ state: initialState, path: [], score: scoreState(initialState, centers) }];
-
-            for (let depth = 0; depth < 24; depth++) {
-                const nextBeam = [];
-                const seen = new Set();
-                for (const node of beam) {
-                    const lastFace = node.path.length > 0 ? node.path[node.path.length - 1][0] : '';
-                    for (const m of allMoves) {
-                        if (m[0] === lastFace) continue;
-                        const ns = applyVirtualMove(node.state, m);
-                        const sc = scoreState(ns, centers);
-                        const newPath = [...node.path, m];
-                        if (sc === 54) return newPath;
-                        const key = ns.map(c => c.pos.join('') + Object.entries(c.stickers).sort().map(e => e.join('')).join('')).join('|');
-                        if (!seen.has(key)) {
-                            seen.add(key);
-                            nextBeam.push({ state: ns, path: newPath, score: sc });
-                        }
-                    }
-                }
-                nextBeam.sort((a, b) => b.score - a.score);
-                beam = nextBeam.slice(0, 450);
-                if (beam.length === 0) break;
-            }
-            return beam.length > 0 ? beam[0].path : [];
-        }
-
-        function openSolveMode() {
-            if (isCubeAlreadySolved()) {
-                showModal(
-                    "🎉 Cube déjà résolu !",
-                    "<p>Toutes les faces sont déjà unies. Mélange le cube pour tester la résolution !</p>",
-                    [{ label: "Compris", cls: "btn-recenter", action: closeModal }]
-                );
-                return;
-            }
-
-            const steps = computeSolution();
-            if (!steps || steps.length === 0) {
-                showModal(
-                    "ℹ️ Résolution",
-                    "<p>Impossible de calculer une suite simple depuis cette position. Tu peux utiliser le bouton <strong>🔄 Réinitialiser</strong> pour remettre le cube à neuf.</p>",
-                    [{ label: "Fermer", cls: "btn-secondary", action: closeModal }]
-                );
-                return;
-            }
-
-            isSolveMode = true;
-            customSolutionQueue = [...steps];
-            totalSolveSteps = steps.length;
-            currentSolveStep = 1;
-
-            document.getElementById('panel-solve').style.display = 'block';
-            targetOffsetX = 140;
-            updateSolveUI();
-            updateButtonsState();
-        }
-
-        function closeSolveMode() {
-            isSolveMode = false;
-            customSolutionQueue = [];
-            document.getElementById('panel-solve').style.display = 'none';
-            targetOffsetX = 0;
-            updateButtonsState();
-        }
-
-        function updateSolveUI() {
-            if (customSolutionQueue.length === 0) {
-                document.getElementById('solve-progress').textContent = "Terminé !";
-                document.getElementById('solve-move-label').textContent = "✅ Cube résolu !";
-                document.getElementById('btn-solve-step').disabled = true;
-                document.getElementById('btn-solve-auto').disabled = true;
-                return;
-            }
-            const nextMove = customSolutionQueue[0];
-            document.getElementById('solve-progress').textContent = `Étape ${currentSolveStep} sur ${totalSolveSteps}`;
-            document.getElementById('solve-move-label').textContent = MOVE_DEFS[nextMove].label;
-            document.getElementById('btn-solve-step').disabled = isAnimating;
-            document.getElementById('btn-solve-auto').disabled = isAnimating;
-        }
-
-        document.getElementById('btn-solve').addEventListener('click', openSolveMode);
-
-        document.getElementById('btn-solve-step').addEventListener('click', () => {
-            if (isAnimating || customSolutionQueue.length === 0) return;
-            const m = customSolutionQueue.shift();
-            currentSolveStep++;
-            document.getElementById('btn-solve-step').disabled = true;
-            document.getElementById('btn-solve-auto').disabled = true;
-
-            onQueueEmptyCallback = () => {
-                if (customSolutionQueue.length === 0) {
-                    moveHistory = [];
-                    updateSolveUI();
-                    setTimeout(closeSolveMode, 1100);
-                } else {
-                    updateSolveUI();
-                }
-            };
-            enqueueMove(m, 0.14, true);
-        });
-
-        document.getElementById('btn-solve-auto').addEventListener('click', () => {
-            if (isAnimating || customSolutionQueue.length === 0) return;
-            document.getElementById('btn-solve-step').disabled = true;
-            document.getElementById('btn-solve-auto').disabled = true;
-
-            moveSpeed = 0.22;
-            while (customSolutionQueue.length > 0) {
-                const m = customSolutionQueue.shift();
-                moveQueue.push({ move: m, record: true });
-            }
-            document.getElementById('solve-progress').textContent = "Exécution finale...";
-            document.getElementById('solve-move-label').textContent = "Résolution en cours...";
-
-            onQueueEmptyCallback = () => {
-                moveHistory = [];
-                updateSolveUI();
-                setTimeout(closeSolveMode, 1000);
-            };
-            startNextMove();
-        });
-
-        document.getElementById('btn-solve-stop').addEventListener('click', closeSolveMode);
-
-        // =========================================================
-        // 7. MODALE DE DIALOGUE & BOUCLE D'ANIMATION
-        // =========================================================
-        function showModal(title, htmlBody, buttons) {
-            document.getElementById('modal-title').textContent = title;
-            document.getElementById('modal-body').innerHTML = htmlBody;
-            const footer = document.getElementById('modal-footer');
-            footer.innerHTML = '';
-            buttons.forEach(b => {
-                const btn = document.createElement('button');
-                btn.textContent = b.label;
-                btn.className = b.cls;
-                btn.addEventListener('click', b.action);
-                footer.appendChild(btn);
-            });
-            document.getElementById('modal-overlay').style.display = 'flex';
-        }
-
-        function closeModal() {
-            document.getElementById('modal-overlay').style.display = 'none';
-        }
-
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            if (currentOffsetX !== 0) {
-                camera.setViewOffset(
-                    window.innerWidth,
-                    window.innerHeight,
-                    -currentOffsetX,
-                    0,
-                    window.innerWidth,
-                    window.innerHeight
-                );
-            }
-        });
-
-        function animate() {
-            requestAnimationFrame(animate);
-
-            if (isAnimating && currentMove) {
-                moveProgress += moveSpeed;
-                if (moveProgress >= 1) {
-                    finishCurrentMove();
-                } else {
-                    const eased = 1 - Math.pow(1 - moveProgress, 3);
-                    pivot.rotation[currentMove.def.axis] = currentMove.def.dir * (Math.PI / 2) * eased;
-                }
-            }
-
-            updateViewOffset();
-            controls.update();
-            renderer.render(scene, camera);
-        }
-
-        animate();
-    </script>
+      }
+    }
+  }
+
+  if (filled.length === pieceColors.length && pieceColors.length >= 2 && dynamicValidEdges.length > 0) {
+    if (pieceColors.length === 2) {
+      const exists = dynamicValidEdges.some(e =>
+        (e[0] === pieceColors[0] && e[1] === pieceColors[1]) ||
+        (e[0] === pieceColors[1] && e[1] === pieceColors[0])
+      );
+      if (!exists) {
+        targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+        return { ok: false, reason: "Cette arête n'existe pas avec ce schéma de couleurs." };
+      }
+    } else if (pieceColors.length === 3) {
+      const exists = dynamicValidCorners.some(c => isCyclicEqual(c, pieceColors));
+      if (!exists) {
+        targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+        return { ok: false, reason: "Ce coin a ses couleurs inversées (effet miroir impossible)." };
+      }
+    }
+    const signature = [...pieceColors].sort().join('');
+    let duplicates = 0;
+    cubies.forEach(c => {
+      const cols = getOrderedCubieColors(c);
+      if (cols.length === pieceColors.length && cols.every(Boolean)) {
+        if ([...cols].sort().join('') === signature) duplicates++;
+      }
+    });
+    if (duplicates > 1) {
+      targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+      return { ok: false, reason: "Cette pièce existe déjà ailleurs sur le cube." };
+    }
+  }
+
+  targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
+  return { ok: true };
+}
+
+// --- VÉRIFICATION MATHÉMATIQUE DE PARITÉ & CONVERSION KOCIEMBA ---
+const CORNER_POSITIONS = [
+  ['U','R','F'], ['U','F','L'], ['U','L','B'], ['U','B','R'],
+  ['D','F','R'], ['D','L','F'], ['D','B','L'], ['D','R','B']
+];
+const CORNER_COORDS = [
+  [1,1,1], [-1,1,1], [-1,1,-1], [1,1,-1],
+  [1,-1,1], [-1,-1,1], [-1,-1,-1], [1,-1,-1]
+];
+const EDGE_POSITIONS = [
+  ['U','R'], ['U','F'], ['U','L'], ['U','B'],
+  ['D','R'], ['D','F'], ['D','L'], ['D','B'],
+  ['F','R'], ['F','L'], ['B','L'], ['B','R']
+];
+const EDGE_COORDS = [
+  [1,1,0], [0,1,1], [-1,1,0], [0,1,-1],
+  [1,-1,0], [0,-1,1], [-1,-1,0], [0,-1,-1],
+  [1,0,1], [-1,0,1], [-1,0,-1], [1,0,-1]
+];
+
+function getCubieAt(x, y, z) {
+  return cubies.find(c =>
+    Math.round(c.position.x) === x &&
+    Math.round(c.position.y) === y &&
+    Math.round(c.position.z) === z
+  );
+}
+
+function getCubieFaceColor(cubie, face) {
+  for (let i = 0; i < cubie.material.length; i++) {
+    const m = cubie.material[i];
+    if (m.userData.isSticker && getStickerWorldFace(cubie, i) === face) {
+      return m.userData.colorCode;
+    }
+  }
+  return null;
+}
+
+function analyzeCubeParity() {
+  const centers = getCentersMap();
+  const colorToFace = {};
+  for (const [face, col] of Object.entries(centers)) {
+    colorToFace[col] = face;
+  }
+
+  const cp = [], co = [];
+  for (let i = 0; i < 8; i++) {
+    const [x, y, z] = CORNER_COORDS[i];
+    const cubie = getCubieAt(x, y, z);
+    const faces = CORNER_POSITIONS[i];
+    const cols = faces.map(f => colorToFace[getCubieFaceColor(cubie, f)]);
+
+    let ori = -1;
+    for (let j = 0; j < 3; j++) {
+      if (cols[j] === 'U' || cols[j] === 'D') { ori = j; break; }
+    }
+    if (ori === -1) return { valid: false, errors: ["Coin invalide détecté."] };
+    co.push(ori);
+
+    const sortedCols = [...cols].sort().join('');
+    const targetIdx = CORNER_POSITIONS.findIndex(p => [...p].sort().join('') === sortedCols);
+    if (targetIdx === -1) return { valid: false, errors: ["Combinaison de couleurs de coin impossible."] };
+    cp.push(targetIdx);
+  }
+
+  const ep = [], eo = [];
+  for (let i = 0; i < 12; i++) {
+    const [x, y, z] = EDGE_COORDS[i];
+    const cubie = getCubieAt(x, y, z);
+    const faces = EDGE_POSITIONS[i];
+    const cols = faces.map(f => colorToFace[getCubieFaceColor(cubie, f)]);
+
+    const sortedCols = [...cols].sort().join('');
+    const targetIdx = EDGE_POSITIONS.findIndex(p => [...p].sort().join('') === sortedCols);
+    if (targetIdx === -1) return { valid: false, errors: ["Combinaison de couleurs d'arête impossible."] };
+    ep.push(targetIdx);
+
+    const targetFaces = EDGE_POSITIONS[targetIdx];
+    eo.push(cols[0] === targetFaces[0] ? 0 : 1);
+  }
+
+  const errors = [];
+
+  const cornerTwistSum = co.reduce((a, b) => a + b, 0);
+  if (cornerTwistSum % 3 !== 0) {
+    errors.push("Orientation des coins impossible : au moins un coin est tordu sur lui-même.");
+  }
+
+  const edgeFlipSum = eo.reduce((a, b) => a + b, 0);
+  if (edgeFlipSum % 2 !== 0) {
+    errors.push("Orientation des arêtes impossible : une arête est retournée sur place.");
+  }
+
+  let cornerParity = 0;
+  for (let i = 0; i < 8; i++) {
+    for (let j = i + 1; j < 8; j++) {
+      if (cp[i] > cp[j]) cornerParity++;
+    }
+  }
+  let edgeParity = 0;
+  for (let i = 0; i < 12; i++) {
+    for (let j = i + 1; j < 12; j++) {
+      if (ep[i] > ep[j]) edgeParity++;
+    }
+  }
+  if ((cornerParity + edgeParity) % 2 !== 0) {
+    errors.push("Parité de permutation impossible : deux pièces sont échangées.");
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+function validateFullCubeState() {
+  const all = getAllVisibleStickers();
+  const uncolored = all.filter(s => !s.colorCode).length;
+  if (uncolored > 0) {
+    return [`Il reste encore ${uncolored} case(s) grise(s) à peindre.`];
+  }
+  const centers = getCentersMap();
+  if (Object.keys(centers).length < 6 || !buildDynamicScheme()) {
+    return ["Impossible de détecter un schéma de couleurs cohérent."];
+  }
+  const parityCheck = analyzeCubeParity();
+  return parityCheck.errors;
+}
+
+function getKociembaFaceletString() {
+  const centers = getCentersMap();
+  const colorToFace = {};
+  for (const [face, col] of Object.entries(centers)) {
+    colorToFace[col] = face;
+  }
+
+  const faceScanOrder = [
+    { face: 'U', coords: [[-1,1,-1],[0,1,-1],[1,1,-1], [-1,1,0],[0,1,0],[1,1,0], [-1,1,1],[0,1,1],[1,1,1]] },
+    { face: 'R', coords: [[1,1,1],[1,1,0],[1,1,-1], [1,0,1],[1,0,0],[1,0,-1], [1,-1,1],[1,-1,0],[1,-1,-1]] },
+    { face: 'F', coords: [[-1,1,1],[0,1,1],[1,1,1], [-1,0,1],[0,0,1],[1,0,1], [-1,-1,1],[0,-1,1],[1,-1,1]] },
+    { face: 'D', coords: [[-1,-1,1],[0,-1,1],[1,-1,1], [-1,-1,0],[0,-1,0],[1,-1,0], [-1,-1,-1],[0,-1,-1],[1,-1,-1]] },
+    { face: 'L', coords: [[-1,1,-1],[-1,1,0],[-1,1,1], [-1,0,-1],[-1,0,0],[-1,0,1], [-1,-1,-1],[-1,-1,0],[-1,-1,1]] },
+    { face: 'B', coords: [[1,1,-1],[0,1,-1],[-1,1,-1], [1,0,-1],[0,0,-1],[-1,0,-1], [1,-1,-1],[0,-1,-1],[-1,-1,-1]] }
+  ];
+
+  let result = '';
+  for (const section of faceScanOrder) {
+    for (const [x, y, z] of section.coords) {
+      const cubie = getCubieAt(x, y, z);
+      const col = getCubieFaceColor(cubie, section.face);
+      result += colorToFace[col];
+    }
+  }
+  return result;
+}
+
+// --- INTERFACE PEINTURE ---
+function renderPalette() {
+  const grid = document.getElementById('palette-grid');
+  grid.innerHTML = '';
+  const all = getAllVisibleStickers();
+  Object.entries(COLORS).forEach(([code, info]) => {
+    const count = all.filter(s => s.colorCode === code).length;
+    const item = document.createElement('div');
+    item.className = 'swatch-item' + (selectedPaintColor === code ? ' selected' : '');
+    item.innerHTML = `<div class="swatch-color" style="background:${info.css}"></div> <span class="swatch-count ${count === 9 ? 'count-ok' : (count > 9 ? 'count-over' : 'count-pending')}">${count}/9</span>`;
+    item.addEventListener('click', () => {
+      selectedPaintColor = code;
+      renderPalette();
+      setPaintFeedback(`Couleur active : ${info.name}`, false);
+    });
+    grid.appendChild(item);
+  });
+
+  const centers = getCentersMap();
+  const schemeInfo = document.getElementById('scheme-info');
+  if (Object.keys(centers).length < 6) {
+    schemeInfo.style.display = 'block';
+    schemeInfo.textContent = `⏳ Centres peints : ${Object.keys(centers).length}/6. Continue...`;
+  } else if (Object.keys(dynamicOpposite).length > 0) {
+    schemeInfo.style.display = 'block';
+    const oppText = Object.entries(dynamicOpposite)
+      .filter(([k,v]) => COLORS[k] && COLORS[v])
+      .map(([k,v]) => `${COLORS[k].name}↔${COLORS[v].name}`)
+      .slice(0, 3).join(', ');
+    schemeInfo.textContent = `✅ Schéma détecté : ${oppText}`;
+  } else {
+    schemeInfo.style.display = 'none';
+  }
+}
+
+function setPaintFeedback(msg, isError) {
+  const el = document.getElementById('paint-feedback');
+  el.textContent = msg;
+  el.className = isError ? 'error' : '';
+}
+
+function openPaintMode() {
+  isPaintMode = true;
+  savedBackupState = getAllVisibleStickers().map(s => ({
+    mat: s.mat, colorCode: s.colorCode, hex: s.mat.color.getHex()
+  }));
+  getAllVisibleStickers().forEach(s => {
+    s.mat.color.setHex(BLANK_HEX);
+    s.mat.userData.colorCode = null;
+  });
+  dynamicOpposite = {};
+  dynamicValidCorners = [];
+  dynamicValidEdges = [];
+  document.getElementById('panel-paint').style.display = 'block';
+  targetOffsetX = 140;
+  renderPalette();
+  setPaintFeedback(`Couleur active : ${COLORS[selectedPaintColor].name}. Peins d'abord les 6 centres.`, false);
+  updateButtonsState();
+}
+
+function closePaintMode() {
+  isPaintMode = false;
+  document.getElementById('panel-paint').style.display = 'none';
+  targetOffsetX = 0;
+  updateButtonsState();
+}
+
+document.getElementById('btn-manual').addEventListener('click', openPaintMode);
+document.getElementById('btn-paint-cancel').addEventListener('click', () => {
+  savedBackupState.forEach(item => {
+    item.mat.color.setHex(item.hex);
+    item.mat.userData.colorCode = item.colorCode;
+  });
+  closePaintMode();
+});
+
+document.getElementById('btn-paint-validate').addEventListener('click', () => {
+  const errors = validateFullCubeState();
+  if (errors.length === 0) {
+    closePaintMode();
+    showModal(
+      "✅ Mélange manuel valide !",
+      `<p>Ton Rubik's Cube respecte toutes les lois mathématiques (orientations et parité). Tu peux cliquer sur <strong>Résoudre</strong> !</p>`,
+      [{ label: "Super !", cls: "btn-solve", action: closeModal }]
+    );
+  } else {
+    const listHtml = "<ul>" + errors.map(e => `<li>${e}</li>`).join('') + "</ul>";
+    showModal(
+      "⚠️ Cube mathématiquement insoluble",
+      `<p>Ce coloriage viole les règles physiques du Rubik's Cube :</p>${listHtml}`,
+      [{ label: "✏️ Corriger la peinture", cls: "btn-manual", action: closeModal }]
+    );
+  }
+});
+
+// Raycasting peinture
+const raycaster = new THREE.Raycaster();
+const mouse = new THREE.Vector2();
+let pointerDownPos = { x: 0, y: 0 };
+
+renderer.domElement.addEventListener('pointerdown', e => {
+  pointerDownPos = { x: e.clientX, y: e.clientY };
+});
+
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!isPaintMode) return;
+  if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 5) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(cubies);
+  if (hits.length > 0) {
+    const hit = hits[0];
+    const matIndex = hit.face.materialIndex;
+    const mat = hit.object.material[matIndex];
+    if (mat && mat.userData.isSticker) {
+      const check = canPaintSticker(hit.object, matIndex, selectedPaintColor);
+      if (!check.ok) {
+        setPaintFeedback("⛔ " + check.reason, true);
+      } else {
+        mat.color.setHex(COLORS[selectedPaintColor].hex);
+        mat.userData.colorCode = selectedPaintColor;
+        renderPalette();
+        setPaintFeedback(`Case peinte en ${COLORS[selectedPaintColor].name}.`, false);
+      }
+    }
+  }
+});
+
+// --- RÉSOLUTION GUIDÉE VIA KOCIEMBA (AVEC NAVIGATION AVANT / ARRIÈRE) ---
+let solutionSteps = []; // Liste complète des étapes calculées
+let solutionIndex = 0;  // Index de la prochaine étape à exécuter (0 à solutionSteps.length)
+
+function isCubeAlreadySolved() {
+  const centers = getCentersMap();
+  for (const s of getAllVisibleStickers()) {
+    if (s.colorCode !== centers[s.worldFace]) return false;
+  }
+  return true;
+}
+
+function computeSolution() {
+  if (isCubeAlreadySolved()) return [];
+  if (!solverReady || typeof Cube === 'undefined') {
+    alert("Le moteur de résolution est encore en cours de chargement, réessaie dans 1 seconde.");
+    return null;
+  }
+  try {
+    const faceletStr = getKociembaFaceletString();
+    const cubeInstance = Cube.fromString(faceletStr);
+    const solString = cubeInstance.solve();
+    if (!solString || solString.trim() === '') return [];
+    return solString.trim().split(/\s+/);
+  } catch (err) {
+    console.error("Erreur solveur Kociemba :", err);
+    return null;
+  }
+}
+
+function openSolveMode() {
+  if (isCubeAlreadySolved()) {
+    showModal("🎉 Cube déjà résolu !", "<p>Toutes les faces sont déjà unies. Mélange le cube pour tester la résolution !</p>",
+      [{ label: "Compris", cls: "btn-recenter", action: closeModal }]);
+    return;
+  }
+  const steps = computeSolution();
+  if (!steps || steps.length === 0) {
+    showModal("ℹ️ Résolution impossible", "<p>Le cube actuel présente une anomalie de parité ou le solveur n'est pas prêt.</p>",
+      [{ label: "Fermer", cls: "btn-secondary", action: closeModal }]);
+    return;
+  }
+  isSolveMode = true;
+  solutionSteps = [...steps];
+  solutionIndex = 0;
+  document.getElementById('panel-solve').style.display = 'block';
+  targetOffsetX = 140;
+  updateSolveUI();
+  updateButtonsState();
+}
+
+function closeSolveMode() {
+  isSolveMode = false;
+  solutionSteps = [];
+  solutionIndex = 0;
+  document.getElementById('panel-solve').style.display = 'none';
+  targetOffsetX = 0;
+  updateButtonsState();
+}
+
+function updateSolveUI() {
+  const total = solutionSteps.length;
+  const busy = isAnimating || moveQueue.length > 0;
+
+  if (solutionIndex >= total && total > 0) {
+    document.getElementById('solve-progress').textContent = `Terminé (${total} / ${total})`;
+    document.getElementById('solve-move-label').textContent = "✅ Cube résolu !";
+    document.getElementById('btn-solve-prev').disabled = busy || solutionIndex === 0;
+    document.getElementById('btn-solve-step').disabled = true;
+    document.getElementById('btn-solve-auto').disabled = true;
+    return;
+  }
+
+  const nextMove = solutionSteps[solutionIndex];
+  document.getElementById('solve-progress').textContent = `Étape ${solutionIndex + 1} sur ${total}`;
+  document.getElementById('solve-move-label').textContent = MOVE_DEFS[nextMove] ? MOVE_DEFS[nextMove].label : nextMove;
+  document.getElementById('btn-solve-prev').disabled = busy || solutionIndex === 0;
+  document.getElementById('btn-solve-step').disabled = busy || solutionIndex >= total;
+  document.getElementById('btn-solve-auto').disabled = busy || solutionIndex >= total;
+}
+
+document.getElementById('btn-solve').addEventListener('click', openSolveMode);
+
+// Étape suivante
+document.getElementById('btn-solve-step').addEventListener('click', () => {
+  if (isAnimating || moveQueue.length > 0 || solutionIndex >= solutionSteps.length) return;
+  const m = solutionSteps[solutionIndex];
+  const cfg = getSolveSpeedConfig();
+  solutionIndex++;
+  updateSolveUI();
+
+  onQueueEmptyCallback = () => {
+    updateSolveUI();
+  };
+  enqueueMove(m, cfg.duration, 0);
+});
+
+// Étape précédente (retour en arrière)
+document.getElementById('btn-solve-prev').addEventListener('click', () => {
+  if (isAnimating || moveQueue.length > 0 || solutionIndex <= 0) return;
+  solutionIndex--;
+  const moveToUndo = solutionSteps[solutionIndex];
+  const inverse = invertMove(moveToUndo);
+  const cfg = getSolveSpeedConfig();
+  updateSolveUI();
+
+  onQueueEmptyCallback = () => {
+    updateSolveUI();
+  };
+  enqueueMove(inverse, cfg.duration, 0);
+});
+
+// Tout finir automatiquement à la vitesse choisie
+document.getElementById('btn-solve-auto').addEventListener('click', () => {
+  if (isAnimating || moveQueue.length > 0 || solutionIndex >= solutionSteps.length) return;
+  const cfg = getSolveSpeedConfig();
+
+  while (solutionIndex < solutionSteps.length) {
+    const m = solutionSteps[solutionIndex];
+    solutionIndex++;
+    moveQueue.push({ code: m, duration: cfg.duration, pause: cfg.pause });
+  }
+
+  document.getElementById('solve-progress').textContent = "Résolution automatique...";
+  document.getElementById('solve-move-label').textContent = "Observation en cours...";
+  document.getElementById('btn-solve-prev').disabled = true;
+  document.getElementById('btn-solve-step').disabled = true;
+  document.getElementById('btn-solve-auto').disabled = true;
+
+  onQueueEmptyCallback = () => {
+    updateSolveUI();
+  };
+  startNextMove();
+});
+
+document.getElementById('btn-solve-stop').addEventListener('click', () => {
+  if (isAnimating || moveQueue.length > 0) {
+    moveQueue = [];
+    onQueueEmptyCallback = () => closeSolveMode();
+  } else {
+    closeSolveMode();
+  }
+});
+
+// Modale
+function showModal(title, htmlBody, buttons) {
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-body').innerHTML = htmlBody;
+  const footer = document.getElementById('modal-footer');
+  footer.innerHTML = '';
+  buttons.forEach(b => {
+    const btn = document.createElement('button');
+    btn.textContent = b.label;
+    btn.className = b.cls;
+    btn.addEventListener('click', b.action);
+    footer.appendChild(btn);
+  });
+  document.getElementById('modal-overlay').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('modal-overlay').style.display = 'none';
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (currentOffsetX !== 0) {
+    camera.setViewOffset(window.innerWidth, window.innerHeight, -currentOffsetX, 0, window.innerWidth, window.innerHeight);
+  }
+});
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  if (isAnimating && currentMove) {
+    const elapsed = now - moveStartTime;
+    const progress = Math.min(elapsed / currentMove.duration, 1);
+    if (progress >= 1) {
+      finishCurrentMove();
+    } else {
+      // Courbe d'accélération/décélération douce (easeInOutCubic) pour bien voir le début et la fin du mouvement
+      const eased = progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+      pivot.rotation[currentMove.def.axis] = currentMove.def.dir * (Math.PI / 2) * currentMove.def.turns * eased;
+    }
+  }
+  updateViewOffset();
+  controls.update();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+</script>
 </body>
 </html>
