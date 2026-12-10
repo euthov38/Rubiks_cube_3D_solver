@@ -2,8 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Mon Rubik's Cube 3D - Solveur Kociemba & Parité</title>
+<meta name="claude:search" content="A 3D Rubik's Cube simulator and solver. Scramble the cube or paint your own, then follow the Kociemba solution move by move. Dark interface with a language menu.">
 <style>
 * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
 body {
@@ -45,6 +46,10 @@ button {
 button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.1); }
 button:active:not(:disabled) { transform: translateY(0); }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
+#lang-select {
+  background: #334155; color: #fff; border: none; border-radius: 8px;
+  padding: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+}
 .btn-recenter { background: #3b82f6; }
 .btn-reset { background: #ef4444; }
 .btn-scramble { background: #f59e0b; color: #111; }
@@ -250,10 +255,43 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 #modal-body { font-size: 14px; color: #e2e8f0; line-height: 1.5; margin-bottom: 16px; }
 #modal-body ul { margin: 8px 0 0 18px; padding: 0; color: #fca5a5; }
 #modal-footer { display: flex; justify-content: flex-end; gap: 8px; }
+:root { color-scheme: dark; }
+#top-bar { top: calc(14px + env(safe-area-inset-top, 0px)); width: max-content; }
+#bottom-bar { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 700px) {
+  #bottom-bar { grid-template-columns: repeat(3, auto); width: max-content; }
+  .side-panel { top: auto; bottom: 150px; left: 8px; right: 8px; width: auto; max-height: 40vh; }
+}
+@media (max-width: 700px) {
+  body.focus #top-bar, body.focus #bottom-bar { display: none; }
+  body.focus .side-panel { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); max-height: 60vh; padding: 12px; }
+  body.focus .side-panel p { display: none; }
+  body.focus .swatch-item { padding: 4px; }
+  body.focus .swatch-color { width: 28px; height: 28px; }
+  body.focus #palette-grid { gap: 6px; margin-bottom: 8px; }
+  body.focus #scheme-info, body.focus #paint-feedback, body.focus .step-box, body.focus .speed-control { margin-bottom: 8px; }
+}
 </style>
 </head>
 <body>
 <div id="top-bar">
+  <select id="lang-select" aria-label="Langue / Language / Taal">
+    <option value="fr">🌐 Français</option>
+    <option value="en">🌐 English</option>
+    <option value="nl">🌐 Nederlands</option>
+    <option value="es">🌐 Español</option>
+    <option value="pt">🌐 Português</option>
+    <option value="zh">🌐 中文</option>
+    <option value="hi">🌐 हिन्दी</option>
+    <option value="ar">🌐 العربية</option>
+    <option value="bn">🌐 বাংলা</option>
+    <option value="ru">🌐 Русский</option>
+    <option value="de">🌐 Deutsch</option>
+    <option value="ur">🌐 اردو</option>
+    <option value="id">🌐 Bahasa Indonesia</option>
+    <option value="ja">🌐 日本語</option>
+    <option value="tr">🌐 Türkçe</option>
+  </select>
   <button id="btn-recenter" class="btn-recenter">🎯 Recentrer</button>
   <button id="btn-reset" class="btn-reset">🔄 Réinitialiser</button>
   <button id="btn-scramble" class="btn-scramble">🎲 Mélange random</button>
@@ -322,6 +360,110 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 <script src="https://cdn.jsdelivr.net/npm/cubejs@1.3.2/lib/solve.js"></script>
 
 <script>
+// --- LANGUES : [français, anglais, néerlandais] ---
+const LANGS = ['fr', 'en', 'nl'];
+const T = {
+  title: ["Mon Rubik's Cube 3D - Solveur Kociemba & Parité", "My 3D Rubik's Cube - Kociemba Solver & Parity", "Mijn 3D Rubik's Kubus - Kociemba-oplosser & pariteit"],
+  recenter: ["🎯 Recentrer", "🎯 Recenter", "🎯 Centreren"],
+  reset: ["🔄 Réinitialiser", "🔄 Reset", "🔄 Herstellen"],
+  scramble: ["🎲 Mélange random", "🎲 Random scramble", "🎲 Willekeurig husselen"],
+  manual: ["🎨 Mélange manuel", "🎨 Manual scramble", "🎨 Handmatig invoeren"],
+  solve: ["✨ Résoudre", "✨ Solve", "✨ Oplossen"],
+  paintHelp: ["Peins d'abord les <strong>6 centres</strong> selon ton cube réel. Le code détectera ton schéma, puis vérifiera la parité mathématique.", "First paint the <strong>6 centres</strong> to match your real cube. The app detects your colour scheme, then checks parity.", "Schilder eerst de <strong>6 middenstukken</strong> zoals op je echte kubus. De app herkent je kleurenschema en controleert daarna de pariteit."],
+  cancel: ["❌ Abandonner", "❌ Cancel", "❌ Annuleren"],
+  validate: ["✅ Valider", "✅ Confirm", "✅ Bevestigen"],
+  guided: ["✨ Résolution guidée", "✨ Guided solution", "✨ Begeleide oplossing"],
+  guidedHelp: ["Avance ou recule étape par étape pour bien observer chaque rotation.", "Go forwards or back one step at a time to watch each turn.", "Ga stap voor stap vooruit of terug om elke draai goed te zien."],
+  speed: ["🐢 Vitesse d'animation", "🐢 Animation speed", "🐢 Animatiesnelheid"],
+  prev: ["◀️ Étape préc.", "◀️ Previous step", "◀️ Vorige stap"],
+  next: ["▶️ Étape suiv.", "▶️ Next step", "▶️ Volgende stap"],
+  auto: ["⏩ Tout finir", "⏩ Finish all", "⏩ Alles afmaken"],
+  stop: ["✖️ Arrêter", "✖️ Stop", "✖️ Stoppen"],
+  U: ["Haut", "Up", "Boven"], D: ["Bas", "Down", "Onder"], L: ["Gauche", "Left", "Links"],
+  R: ["Droite", "Right", "Rechts"], F: ["Avant", "Front", "Voor"], B: ["Arrière", "Back", "Achter"],
+  cw: ["sens horaire", "clockwise", "met de klok mee"],
+  ccw: ["sens anti-horaire", "counter-clockwise", "tegen de klok in"],
+  half: ["demi-tour", "half turn", "halve draai"],
+  cR: ["Rouge", "Red", "Rood"], cL: ["Orange", "Orange", "Oranje"], cU: ["Blanc", "White", "Wit"],
+  cD: ["Jaune", "Yellow", "Geel"], cF: ["Vert", "Green", "Groen"], cB: ["Bleu", "Blue", "Blauw"],
+  s1: ["Très lente (1.8s)", "Very slow (1.8s)", "Zeer traag (1.8s)"],
+  s2: ["Lente (1.2s)", "Slow (1.2s)", "Traag (1.2s)"],
+  s3: ["Normale (0.8s)", "Normal (0.8s)", "Normaal (0.8s)"],
+  s4: ["Rapide (0.45s)", "Fast (0.45s)", "Snel (0.45s)"],
+  s5: ["Très rapide (0.25s)", "Very fast (0.25s)", "Zeer snel (0.25s)"],
+  pickColor: ["Sélectionne une couleur pour commencer.", "Pick a colour to start.", "Kies een kleur om te beginnen."],
+  activeColor: ["Couleur active : {0}", "Active colour: {0}", "Actieve kleur: {0}"],
+  centersFirst: ["Couleur active : {0}. Peins d'abord les 6 centres.", "Active colour: {0}. Paint the 6 centres first.", "Actieve kleur: {0}. Schilder eerst de 6 middenstukken."],
+  painted: ["Case peinte en {0}.", "Sticker painted {0}.", "Vakje geschilderd: {0}."],
+  centersCount: ["⏳ Centres peints : {0}/6. Continue...", "⏳ Centres painted: {0}/6. Keep going...", "⏳ Geschilderde middenstukken: {0}/6. Ga verder..."],
+  scheme: ["✅ Schéma détecté : {0}", "✅ Scheme detected: {0}", "✅ Schema herkend: {0}"],
+  nine: ["Il y a déjà 9 cases {0}.", "There are already 9 {0} stickers.", "Er zijn al 9 vakjes {0}."],
+  sameCenter: ["Deux centres ne peuvent pas avoir la même couleur.", "Two centres cannot share a colour.", "Twee middenstukken kunnen niet dezelfde kleur hebben."],
+  sameColor: ["Ce petit cube porte déjà cette couleur.", "This piece already has that colour.", "Dit blokje heeft die kleur al."],
+  opposite: ["{0} et {1} sont opposés sur ce cube.", "{0} and {1} are opposite on this cube.", "{0} en {1} liggen tegenover elkaar op deze kubus."],
+  noEdge: ["Cette arête n'existe pas avec ce schéma de couleurs.", "This edge does not exist in this colour scheme.", "Deze rand bestaat niet in dit kleurenschema."],
+  mirror: ["Ce coin a ses couleurs inversées (effet miroir impossible).", "This corner's colours are mirrored (impossible).", "De kleuren van deze hoek zijn gespiegeld (onmogelijk)."],
+  duplicate: ["Cette pièce existe déjà ailleurs sur le cube.", "This piece already exists elsewhere on the cube.", "Dit stuk zit al ergens anders op de kubus."],
+  badCorner: ["Coin invalide détecté.", "Invalid corner detected.", "Ongeldige hoek gevonden."],
+  badCornerCombo: ["Combinaison de couleurs de coin impossible.", "Impossible corner colour combination.", "Onmogelijke kleurencombinatie op een hoek."],
+  badEdgeCombo: ["Combinaison de couleurs d'arête impossible.", "Impossible edge colour combination.", "Onmogelijke kleurencombinatie op een rand."],
+  twist: ["Orientation des coins impossible : au moins un coin est tordu sur lui-même.", "Impossible corner orientation: at least one corner is twisted.", "Onmogelijke hoekoriëntatie: minstens één hoek is verdraaid."],
+  flip: ["Orientation des arêtes impossible : une arête est retournée sur place.", "Impossible edge orientation: one edge is flipped.", "Onmogelijke randoriëntatie: een rand is omgedraaid."],
+  parity: ["Parité de permutation impossible : deux pièces sont échangées.", "Impossible permutation parity: two pieces are swapped.", "Onmogelijke pariteit: twee stukken zijn verwisseld."],
+  uncolored: ["Il reste encore {0} case(s) grise(s) à peindre.", "There are still {0} grey sticker(s) to paint.", "Er moeten nog {0} grijze vakje(s) geschilderd worden."],
+  noScheme: ["Impossible de détecter un schéma de couleurs cohérent.", "No consistent colour scheme detected.", "Geen samenhangend kleurenschema gevonden."],
+  validTitle: ["✅ Mélange manuel valide !", "✅ Valid cube!", "✅ Geldige kubus!"],
+  validBody: ["Ton Rubik's Cube respecte toutes les lois mathématiques (orientations et parité). Tu peux cliquer sur <strong>Résoudre</strong> !", "Your cube passes all the checks (orientation and parity). You can click <strong>Solve</strong>!", "Je kubus doorstaat alle controles (oriëntatie en pariteit). Je kunt op <strong>Oplossen</strong> klikken!"],
+  great: ["Super !", "Great!", "Top!"],
+  invalidTitle: ["⚠️ Cube mathématiquement insoluble", "⚠️ Cube cannot be solved", "⚠️ Kubus is niet oplosbaar"],
+  invalidBody: ["Ce coloriage viole les règles physiques du Rubik's Cube :", "This colouring breaks the rules of the Rubik's Cube:", "Deze kleuring breekt de regels van de Rubik's Kubus:"],
+  fix: ["✏️ Corriger la peinture", "✏️ Fix the colours", "✏️ Kleuren verbeteren"],
+  loading: ["Le moteur de résolution est encore en cours de chargement, réessaie dans 1 seconde.", "The solver is still loading, try again in a second.", "De oplosser wordt nog geladen, probeer het zo opnieuw."],
+  solvedTitle: ["🎉 Cube déjà résolu !", "🎉 Cube already solved!", "🎉 Kubus is al opgelost!"],
+  solvedBody: ["Toutes les faces sont déjà unies. Mélange le cube pour tester la résolution !", "Every face is already one colour. Scramble the cube to try the solver!", "Elk vlak heeft al één kleur. Hussel de kubus om de oplosser te testen!"],
+  ok: ["Compris", "Got it", "Begrepen"],
+  failTitle: ["ℹ️ Résolution impossible", "ℹ️ Cannot solve", "ℹ️ Oplossen niet mogelijk"],
+  failBody: ["Le cube actuel présente une anomalie de parité ou le solveur n'est pas prêt.", "The cube has a parity error or the solver is not ready.", "De kubus heeft een pariteitsfout of de oplosser is niet klaar."],
+  close: ["Fermer", "Close", "Sluiten"],
+  done: ["Terminé ({0} / {0})", "Finished ({0} / {0})", "Klaar ({0} / {0})"],
+  solved: ["✅ Cube résolu !", "✅ Cube solved!", "✅ Kubus opgelost!"],
+  step: ["Étape {0} sur {1}", "Step {0} of {1}", "Stap {0} van {1}"],
+  autoRun: ["Résolution automatique...", "Solving automatically...", "Automatisch oplossen..."],
+  watching: ["Observation en cours...", "Watch the cube...", "Kijk naar de kubus..."]
+};
+
+// Interface traduite ; les messages détaillés restent en anglais pour ces langues.
+const KEYS = 'recenter reset scramble manual solve paintHelp cancel validate guided guidedHelp speed prev next auto stop U D L R F B cw ccw half cR cL cU cD cF cB step solved autoRun activeColor'.split(' ');
+const EXTRA = {
+  es: "🎯 Centrar|🔄 Reiniciar|🎲 Mezclar al azar|🎨 Mezcla manual|✨ Resolver|Pinta primero los <strong>6 centros</strong> como en tu cubo real.|❌ Cancelar|✅ Validar|✨ Solución guiada|Avanza o retrocede paso a paso.|🐢 Velocidad|◀️ Anterior|▶️ Siguiente|⏩ Terminar todo|✖️ Parar|Arriba|Abajo|Izquierda|Derecha|Frente|Atrás|sentido horario|sentido antihorario|media vuelta|Rojo|Naranja|Blanco|Amarillo|Verde|Azul|Paso {0} de {1}|✅ ¡Cubo resuelto!|Resolviendo...|Color activo: {0}",
+  pt: "🎯 Centralizar|🔄 Reiniciar|🎲 Embaralhar|🎨 Entrada manual|✨ Resolver|Pinte primeiro os <strong>6 centros</strong> como no seu cubo real.|❌ Cancelar|✅ Validar|✨ Solução guiada|Avance ou volte passo a passo.|🐢 Velocidade|◀️ Anterior|▶️ Próximo|⏩ Terminar tudo|✖️ Parar|Cima|Baixo|Esquerda|Direita|Frente|Trás|sentido horário|sentido anti-horário|meia volta|Vermelho|Laranja|Branco|Amarelo|Verde|Azul|Passo {0} de {1}|✅ Cubo resolvido!|Resolvendo...|Cor ativa: {0}",
+  zh: "🎯 居中|🔄 重置|🎲 随机打乱|🎨 手动输入|✨ 还原|请先按照你的实物魔方涂好<strong>6个中心块</strong>。|❌ 取消|✅ 确认|✨ 分步还原|逐步前进或后退。|🐢 动画速度|◀️ 上一步|▶️ 下一步|⏩ 全部完成|✖️ 停止|上|下|左|右|前|后|顺时针|逆时针|半圈|红色|橙色|白色|黄色|绿色|蓝色|第 {0} 步，共 {1} 步|✅ 魔方已还原！|正在自动还原…|当前颜色：{0}",
+  hi: "🎯 बीच में लाएँ|🔄 रीसेट|🎲 बेतरतीब मिलाएँ|🎨 हाथ से भरें|✨ हल करें|पहले अपने असली क्यूब के अनुसार <strong>6 केंद्र</strong> रंगें।|❌ रद्द करें|✅ पुष्टि करें|✨ चरणबद्ध हल|एक-एक कदम आगे या पीछे जाएँ।|🐢 गति|◀️ पिछला|▶️ अगला|⏩ सब पूरा करें|✖️ रोकें|ऊपर|नीचे|बायाँ|दायाँ|सामने|पीछे|घड़ी की दिशा|घड़ी की उलटी दिशा|आधा घुमाव|लाल|नारंगी|सफ़ेद|पीला|हरा|नीला|चरण {0} / {1}|✅ क्यूब हल हो गया!|अपने-आप हल हो रहा है...|चुना रंग: {0}",
+  ar: "🎯 توسيط|🔄 إعادة ضبط|🎲 خلط عشوائي|🎨 إدخال يدوي|✨ حل|لوّن أولاً <strong>المراكز الستة</strong> كما في مكعبك الحقيقي.|❌ إلغاء|✅ تأكيد|✨ حل موجّه|تقدّم أو ارجع خطوة بخطوة.|🐢 السرعة|السابق|التالي|إكمال الكل|✖️ إيقاف|الأعلى|الأسفل|اليسار|اليمين|الأمام|الخلف|مع عقارب الساعة|عكس عقارب الساعة|نصف دورة|أحمر|برتقالي|أبيض|أصفر|أخضر|أزرق|الخطوة {0} من {1}|✅ تم حل المكعب!|جارٍ الحل تلقائياً...|اللون الحالي: {0}",
+  bn: "🎯 মাঝখানে আনুন|🔄 রিসেট|🎲 এলোমেলো করুন|🎨 হাতে ইনপুট|✨ সমাধান|প্রথমে আপনার আসল কিউবের মতো <strong>৬টি কেন্দ্র</strong> রং করুন।|❌ বাতিল|✅ নিশ্চিত করুন|✨ ধাপে ধাপে সমাধান|এক ধাপ করে সামনে বা পেছনে যান।|🐢 গতি|◀️ আগের|▶️ পরের|⏩ সব শেষ করুন|✖️ থামান|উপর|নিচ|বাম|ডান|সামনে|পেছনে|ঘড়ির কাঁটার দিকে|ঘড়ির কাঁটার বিপরীতে|অর্ধেক ঘুরান|লাল|কমলা|সাদা|হলুদ|সবুজ|নীল|ধাপ {0} / {1}|✅ কিউব সমাধান হয়েছে!|স্বয়ংক্রিয় সমাধান চলছে...|বর্তমান রং: {0}",
+  ru: "🎯 По центру|🔄 Сброс|🎲 Перемешать|🎨 Ввести вручную|✨ Собрать|Сначала раскрасьте <strong>6 центров</strong> как на вашем кубике.|❌ Отмена|✅ Подтвердить|✨ Пошаговая сборка|Двигайтесь вперёд или назад по шагам.|🐢 Скорость|◀️ Назад|▶️ Далее|⏩ Завершить всё|✖️ Стоп|Верх|Низ|Лево|Право|Фронт|Тыл|по часовой|против часовой|полоборота|Красный|Оранжевый|Белый|Жёлтый|Зелёный|Синий|Шаг {0} из {1}|✅ Кубик собран!|Автосборка...|Текущий цвет: {0}",
+  de: "🎯 Zentrieren|🔄 Zurücksetzen|🎲 Zufällig mischen|🎨 Manuell eingeben|✨ Lösen|Male zuerst die <strong>6 Mittelsteine</strong> wie bei deinem echten Würfel.|❌ Abbrechen|✅ Bestätigen|✨ Geführte Lösung|Gehe Schritt für Schritt vor oder zurück.|🐢 Tempo|◀️ Zurück|▶️ Weiter|⏩ Alles lösen|✖️ Stopp|Oben|Unten|Links|Rechts|Vorne|Hinten|im Uhrzeigersinn|gegen den Uhrzeigersinn|halbe Drehung|Rot|Orange|Weiß|Gelb|Grün|Blau|Schritt {0} von {1}|✅ Würfel gelöst!|Wird gelöst...|Aktive Farbe: {0}",
+  ur: "🎯 درمیان میں لائیں|🔄 ری سیٹ|🎲 بے ترتیب ملائیں|🎨 ہاتھ سے بھریں|✨ حل کریں|پہلے اپنے اصلی کیوب کے مطابق <strong>6 مراکز</strong> رنگیں۔|❌ منسوخ|✅ تصدیق|✨ مرحلہ وار حل|ایک ایک قدم آگے یا پیچھے جائیں۔|🐢 رفتار|پچھلا|اگلا|سب مکمل کریں|✖️ روکیں|اوپر|نیچے|بایاں|دایاں|سامنے|پیچھے|گھڑی کی سمت|گھڑی کی الٹی سمت|آدھا چکر|سرخ|نارنجی|سفید|پیلا|سبز|نیلا|مرحلہ {0} از {1}|✅ کیوب حل ہو گیا!|خودکار حل جاری ہے...|منتخب رنگ: {0}",
+  id: "🎯 Pusatkan|🔄 Atur ulang|🎲 Acak|🎨 Isi manual|✨ Selesaikan|Warnai dulu <strong>6 pusat</strong> sesuai kubus aslimu.|❌ Batal|✅ Konfirmasi|✨ Solusi terpandu|Maju atau mundur selangkah demi selangkah.|🐢 Kecepatan|◀️ Sebelumnya|▶️ Berikutnya|⏩ Selesaikan semua|✖️ Berhenti|Atas|Bawah|Kiri|Kanan|Depan|Belakang|searah jarum jam|berlawanan jarum jam|setengah putaran|Merah|Oranye|Putih|Kuning|Hijau|Biru|Langkah {0} dari {1}|✅ Kubus selesai!|Menyelesaikan...|Warna aktif: {0}",
+  ja: "🎯 中央に戻す|🔄 リセット|🎲 ランダム混ぜ|🎨 手動入力|✨ 解く|まず実物に合わせて<strong>6つのセンター</strong>を塗ってください。|❌ キャンセル|✅ 確定|✨ ガイド付き解法|1手ずつ進んだり戻ったりできます。|🐢 速度|◀️ 前へ|▶️ 次へ|⏩ 最後まで|✖️ 停止|上|下|左|右|前|後|時計回り|反時計回り|半回転|赤|オレンジ|白|黄|緑|青|ステップ {0} / {1}|✅ 完成！|自動で解いています…|選択中の色：{0}",
+  tr: "🎯 Ortala|🔄 Sıfırla|🎲 Rastgele karıştır|🎨 Elle giriş|✨ Çöz|Önce gerçek küpünüze göre <strong>6 merkezi</strong> boyayın.|❌ İptal|✅ Onayla|✨ Adım adım çözüm|Adım adım ileri veya geri gidin.|🐢 Hız|◀️ Önceki|▶️ Sonraki|⏩ Hepsini bitir|✖️ Durdur|Üst|Alt|Sol|Sağ|Ön|Arka|saat yönünde|saat yönünün tersine|yarım tur|Kırmızı|Turuncu|Beyaz|Sarı|Yeşil|Mavi|Adım {0} / {1}|✅ Küp çözüldü!|Çözülüyor...|Seçili renk: {0}"
+};
+Object.entries(EXTRA).forEach(([code, row]) => {
+  const words = row.split('|');
+  LANGS.push(code);
+  Object.keys(T).forEach(k => T[k].push(words[KEYS.indexOf(k)] ?? T[k][1]));
+});
+
+T.pause = ['Pause','Pause','Pauze','Pausa','Pausar','暂停','रोकें (पॉज़)','إيقاف مؤقت','বিরতি','Пауза','Pause','وقفہ','Jeda','一時停止','Duraklat'].map(w => '⏸️ ' + w);
+
+let lang = (navigator.language || 'fr').slice(0, 2);
+try { lang = localStorage.getItem('rubik-lang') || lang; } catch (e) {}
+if (!LANGS.includes(lang)) lang = 'fr';
+
+function t(key, ...args) {
+  return T[key][LANGS.indexOf(lang)].replace(/\{(\d)\}/g, (m, i) => args[i]);
+}
+
 // Initialisation des tables du solveur Kociemba
 let solverReady = false;
 setTimeout(() => {
@@ -359,7 +501,19 @@ scene.add(dirLight2);
 
 let currentOffsetX = 0;
 let targetOffsetX = 0;
+// Sur téléphone : place et dimensionne le cube dans l'espace libre au-dessus du panneau
 function updateViewOffset() {
+  const w = window.innerWidth, h = window.innerHeight;
+  if (w > 700) { camera.zoom = 1; camera.updateProjectionMatrix(); desktopViewOffset(); return; }
+  const open = isPaintMode || isSolveMode;
+  const panel = open ? document.getElementById(isPaintMode ? 'panel-paint' : 'panel-solve').offsetHeight + 8 : 0;
+  currentOffsetX = 0;
+  camera.zoom = open ? Math.min(1.1, Math.min(w, h - panel) * 1.45 / h) : Math.min(1, (w / h) * 1.2);
+  if (open) camera.setViewOffset(w, h, 0, panel / 2, w, h);
+  else camera.clearViewOffset();
+  camera.updateProjectionMatrix();
+}
+function desktopViewOffset() {
   if (Math.abs(currentOffsetX - targetOffsetX) > 0.1) {
     currentOffsetX += (targetOffsetX - currentOffsetX) * 0.15;
     if (Math.abs(currentOffsetX) < 0.2 && targetOffsetX === 0) {
@@ -372,13 +526,14 @@ function updateViewOffset() {
 }
 
 const COLORS = {
-  R: { name: 'Rouge',  hex: 0xdc2626, css: '#dc2626' },
-  L: { name: 'Orange', hex: 0xf97316, css: '#f97316' },
-  U: { name: 'Blanc',  hex: 0xf8fafc, css: '#f8fafc' },
-  D: { name: 'Jaune',  hex: 0xfacc15, css: '#facc15' },
-  F: { name: 'Vert',   hex: 0x16a34a, css: '#16a34a' },
-  B: { name: 'Bleu',   hex: 0x2563eb, css: '#2563eb' }
+  R: { hex: 0xdc2626, css: '#dc2626' },
+  L: { hex: 0xf97316, css: '#f97316' },
+  U: { hex: 0xf8fafc, css: '#f8fafc' },
+  D: { hex: 0xfacc15, css: '#facc15' },
+  F: { hex: 0x16a34a, css: '#16a34a' },
+  B: { hex: 0x2563eb, css: '#2563eb' }
 };
+Object.entries(COLORS).forEach(([k, c]) => Object.defineProperty(c, 'name', { get: () => t('c' + k) }));
 const INNER_HEX = 0x111318;
 const BLANK_HEX = 0x64748b;
 
@@ -426,25 +581,29 @@ function buildCube() {
 buildCube();
 
 const MOVE_DEFS = {
-  "U":  { axis: 'y', layer:  1, dir: -1, turns: 1, label: "Haut — sens horaire (U)" },
-  "U'": { axis: 'y', layer:  1, dir:  1, turns: 1, label: "Haut — sens anti-horaire (U')" },
-  "U2": { axis: 'y', layer:  1, dir: -1, turns: 2, label: "Haut — demi-tour (U2)" },
-  "D":  { axis: 'y', layer: -1, dir:  1, turns: 1, label: "Bas — sens horaire (D)" },
-  "D'": { axis: 'y', layer: -1, dir: -1, turns: 1, label: "Bas — sens anti-horaire (D')" },
-  "D2": { axis: 'y', layer: -1, dir:  1, turns: 2, label: "Bas — demi-tour (D2)" },
-  "R":  { axis: 'x', layer:  1, dir: -1, turns: 1, label: "Droite — sens horaire (R)" },
-  "R'": { axis: 'x', layer:  1, dir:  1, turns: 1, label: "Droite — sens anti-horaire (R')" },
-  "R2": { axis: 'x', layer:  1, dir: -1, turns: 2, label: "Droite — demi-tour (R2)" },
-  "L":  { axis: 'x', layer: -1, dir:  1, turns: 1, label: "Gauche — sens horaire (L)" },
-  "L'": { axis: 'x', layer: -1, dir: -1, turns: 1, label: "Gauche — sens anti-horaire (L')" },
-  "L2": { axis: 'x', layer: -1, dir:  1, turns: 2, label: "Gauche — demi-tour (L2)" },
-  "F":  { axis: 'z', layer:  1, dir: -1, turns: 1, label: "Avant — sens horaire (F)" },
-  "F'": { axis: 'z', layer:  1, dir:  1, turns: 1, label: "Avant — sens anti-horaire (F')" },
-  "F2": { axis: 'z', layer:  1, dir: -1, turns: 2, label: "Avant — demi-tour (F2)" },
-  "B":  { axis: 'z', layer: -1, dir:  1, turns: 1, label: "Arrière — sens horaire (B)" },
-  "B'": { axis: 'z', layer: -1, dir: -1, turns: 1, label: "Arrière — sens anti-horaire (B')" },
-  "B2": { axis: 'z', layer: -1, dir:  1, turns: 2, label: "Arrière — demi-tour (B2)" }
+  "U":  { axis: 'y', layer:  1, dir: -1, turns: 1 },
+  "U'": { axis: 'y', layer:  1, dir:  1, turns: 1 },
+  "U2": { axis: 'y', layer:  1, dir: -1, turns: 2 },
+  "D":  { axis: 'y', layer: -1, dir:  1, turns: 1 },
+  "D'": { axis: 'y', layer: -1, dir: -1, turns: 1 },
+  "D2": { axis: 'y', layer: -1, dir:  1, turns: 2 },
+  "R":  { axis: 'x', layer:  1, dir: -1, turns: 1 },
+  "R'": { axis: 'x', layer:  1, dir:  1, turns: 1 },
+  "R2": { axis: 'x', layer:  1, dir: -1, turns: 2 },
+  "L":  { axis: 'x', layer: -1, dir:  1, turns: 1 },
+  "L'": { axis: 'x', layer: -1, dir: -1, turns: 1 },
+  "L2": { axis: 'x', layer: -1, dir:  1, turns: 2 },
+  "F":  { axis: 'z', layer:  1, dir: -1, turns: 1 },
+  "F'": { axis: 'z', layer:  1, dir:  1, turns: 1 },
+  "F2": { axis: 'z', layer:  1, dir: -1, turns: 2 },
+  "B":  { axis: 'z', layer: -1, dir:  1, turns: 1 },
+  "B'": { axis: 'z', layer: -1, dir: -1, turns: 1 },
+  "B2": { axis: 'z', layer: -1, dir:  1, turns: 2 }
 };
+
+Object.entries(MOVE_DEFS).forEach(([code, def]) => Object.defineProperty(def, 'label', {
+  get: () => `${t(code[0])} — ${t(code.endsWith('2') ? 'half' : code.endsWith("'") ? 'ccw' : 'cw')} (${code})`
+}));
 
 function invertMove(m) {
   if (m.endsWith("2")) return m;
@@ -462,16 +621,16 @@ let onQueueEmptyCallback = null;
 
 // Configuration des vitesses du solveur (curseur 1 à 5)
 const SOLVE_SPEED_PRESETS = {
-  1: { label: "Très lente (1.8s)", duration: 1500, pause: 300 },
-  2: { label: "Lente (1.2s)",      duration: 950,  pause: 250 },
-  3: { label: "Normale (0.8s)",    duration: 600,  pause: 200 },
-  4: { label: "Rapide (0.45s)",    duration: 350,  pause: 100 },
-  5: { label: "Très rapide (0.25s)", duration: 200, pause: 50 }
+  1: { duration: 1500, pause: 300 },
+  2: { duration: 950,  pause: 250 },
+  3: { duration: 600,  pause: 200 },
+  4: { duration: 350,  pause: 100 },
+  5: { duration: 200, pause: 50 }
 };
 
 function getSolveSpeedConfig() {
   const val = parseInt(document.getElementById('solve-speed-slider').value, 10) || 2;
-  return SOLVE_SPEED_PRESETS[val];
+  return { ...SOLVE_SPEED_PRESETS[val], label: t('s' + val) };
 }
 
 document.getElementById('solve-speed-slider').addEventListener('input', () => {
@@ -544,6 +703,7 @@ let isPaintMode = false;
 let isSolveMode = false;
 
 function updateButtonsState() {
+  document.body.classList.toggle('focus', isPaintMode || isSolveMode);
   const busy = isAnimating || moveQueue.length > 0;
   document.getElementById('btn-scramble').disabled = busy || isPaintMode || isSolveMode;
   document.getElementById('btn-manual').disabled = busy || isPaintMode || isSolveMode;
@@ -760,14 +920,14 @@ function canPaintSticker(targetCubie, targetMatIndex, newColor) {
   const all = getAllVisibleStickers();
   if (all.filter(s => s.colorCode === newColor).length > 9) {
     targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-    return { ok: false, reason: `Il y a déjà 9 cases ${COLORS[newColor].name}.` };
+    return { ok: false, reason: () => t('nine', COLORS[newColor].name) };
   }
 
   const centers = getCentersMap();
   const centerColors = Object.values(centers);
   if (new Set(centerColors).size !== centerColors.length) {
     targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-    return { ok: false, reason: "Deux centres ne peuvent pas avoir la même couleur." };
+    return { ok: false, reason: () => t('sameCenter') };
   }
   if (Object.keys(centers).length === 6) buildDynamicScheme();
 
@@ -775,7 +935,7 @@ function canPaintSticker(targetCubie, targetMatIndex, newColor) {
   const filled = pieceColors.filter(Boolean);
   if (new Set(filled).size !== filled.length) {
     targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-    return { ok: false, reason: "Ce petit cube porte déjà cette couleur." };
+    return { ok: false, reason: () => t('sameColor') };
   }
 
   if (Object.keys(dynamicOpposite).length > 0) {
@@ -783,7 +943,7 @@ function canPaintSticker(targetCubie, targetMatIndex, newColor) {
       for (let j = i + 1; j < filled.length; j++) {
         if (dynamicOpposite[filled[i]] === filled[j]) {
           targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-          return { ok: false, reason: `${COLORS[filled[i]].name} et ${COLORS[filled[j]].name} sont opposés sur ce cube.` };
+          return { ok: false, reason: () => t('opposite', COLORS[filled[i]].name, COLORS[filled[j]].name) };
         }
       }
     }
@@ -797,13 +957,13 @@ function canPaintSticker(targetCubie, targetMatIndex, newColor) {
       );
       if (!exists) {
         targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-        return { ok: false, reason: "Cette arête n'existe pas avec ce schéma de couleurs." };
+        return { ok: false, reason: () => t('noEdge') };
       }
     } else if (pieceColors.length === 3) {
       const exists = dynamicValidCorners.some(c => isCyclicEqual(c, pieceColors));
       if (!exists) {
         targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-        return { ok: false, reason: "Ce coin a ses couleurs inversées (effet miroir impossible)." };
+        return { ok: false, reason: () => t('mirror') };
       }
     }
     const signature = [...pieceColors].sort().join('');
@@ -816,7 +976,7 @@ function canPaintSticker(targetCubie, targetMatIndex, newColor) {
     });
     if (duplicates > 1) {
       targetCubie.material[targetMatIndex].userData.colorCode = oldColor;
-      return { ok: false, reason: "Cette pièce existe déjà ailleurs sur le cube." };
+      return { ok: false, reason: () => t('duplicate') };
     }
   }
 
@@ -880,12 +1040,12 @@ function analyzeCubeParity() {
     for (let j = 0; j < 3; j++) {
       if (cols[j] === 'U' || cols[j] === 'D') { ori = j; break; }
     }
-    if (ori === -1) return { valid: false, errors: ["Coin invalide détecté."] };
+    if (ori === -1) return { valid: false, errors: [t('badCorner')] };
     co.push(ori);
 
     const sortedCols = [...cols].sort().join('');
     const targetIdx = CORNER_POSITIONS.findIndex(p => [...p].sort().join('') === sortedCols);
-    if (targetIdx === -1) return { valid: false, errors: ["Combinaison de couleurs de coin impossible."] };
+    if (targetIdx === -1) return { valid: false, errors: [t('badCornerCombo')] };
     cp.push(targetIdx);
   }
 
@@ -898,7 +1058,7 @@ function analyzeCubeParity() {
 
     const sortedCols = [...cols].sort().join('');
     const targetIdx = EDGE_POSITIONS.findIndex(p => [...p].sort().join('') === sortedCols);
-    if (targetIdx === -1) return { valid: false, errors: ["Combinaison de couleurs d'arête impossible."] };
+    if (targetIdx === -1) return { valid: false, errors: [t('badEdgeCombo')] };
     ep.push(targetIdx);
 
     const targetFaces = EDGE_POSITIONS[targetIdx];
@@ -909,12 +1069,12 @@ function analyzeCubeParity() {
 
   const cornerTwistSum = co.reduce((a, b) => a + b, 0);
   if (cornerTwistSum % 3 !== 0) {
-    errors.push("Orientation des coins impossible : au moins un coin est tordu sur lui-même.");
+    errors.push(t('twist'));
   }
 
   const edgeFlipSum = eo.reduce((a, b) => a + b, 0);
   if (edgeFlipSum % 2 !== 0) {
-    errors.push("Orientation des arêtes impossible : une arête est retournée sur place.");
+    errors.push(t('flip'));
   }
 
   let cornerParity = 0;
@@ -930,7 +1090,7 @@ function analyzeCubeParity() {
     }
   }
   if ((cornerParity + edgeParity) % 2 !== 0) {
-    errors.push("Parité de permutation impossible : deux pièces sont échangées.");
+    errors.push(t('parity'));
   }
 
   return { valid: errors.length === 0, errors };
@@ -940,11 +1100,11 @@ function validateFullCubeState() {
   const all = getAllVisibleStickers();
   const uncolored = all.filter(s => !s.colorCode).length;
   if (uncolored > 0) {
-    return [`Il reste encore ${uncolored} case(s) grise(s) à peindre.`];
+    return [t('uncolored', uncolored)];
   }
   const centers = getCentersMap();
   if (Object.keys(centers).length < 6 || !buildDynamicScheme()) {
-    return ["Impossible de détecter un schéma de couleurs cohérent."];
+    return [t('noScheme')];
   }
   const parityCheck = analyzeCubeParity();
   return parityCheck.errors;
@@ -990,7 +1150,7 @@ function renderPalette() {
     item.addEventListener('click', () => {
       selectedPaintColor = code;
       renderPalette();
-      setPaintFeedback(`Couleur active : ${info.name}`, false);
+      setPaintFeedback(() => t('activeColor', info.name), false);
     });
     grid.appendChild(item);
   });
@@ -999,22 +1159,24 @@ function renderPalette() {
   const schemeInfo = document.getElementById('scheme-info');
   if (Object.keys(centers).length < 6) {
     schemeInfo.style.display = 'block';
-    schemeInfo.textContent = `⏳ Centres peints : ${Object.keys(centers).length}/6. Continue...`;
+    schemeInfo.textContent = t('centersCount', Object.keys(centers).length);
   } else if (Object.keys(dynamicOpposite).length > 0) {
     schemeInfo.style.display = 'block';
     const oppText = Object.entries(dynamicOpposite)
       .filter(([k,v]) => COLORS[k] && COLORS[v])
       .map(([k,v]) => `${COLORS[k].name}↔${COLORS[v].name}`)
       .slice(0, 3).join(', ');
-    schemeInfo.textContent = `✅ Schéma détecté : ${oppText}`;
+    schemeInfo.textContent = t('scheme', oppText);
   } else {
     schemeInfo.style.display = 'none';
   }
 }
 
+let paintMessage = () => t('pickColor');
 function setPaintFeedback(msg, isError) {
+  paintMessage = msg;
   const el = document.getElementById('paint-feedback');
-  el.textContent = msg;
+  el.textContent = msg();
   el.className = isError ? 'error' : '';
 }
 
@@ -1033,7 +1195,8 @@ function openPaintMode() {
   document.getElementById('panel-paint').style.display = 'block';
   targetOffsetX = 140;
   renderPalette();
-  setPaintFeedback(`Couleur active : ${COLORS[selectedPaintColor].name}. Peins d'abord les 6 centres.`, false);
+  const active = selectedPaintColor;
+  setPaintFeedback(() => t('centersFirst', COLORS[active].name), false);
   updateButtonsState();
 }
 
@@ -1058,16 +1221,16 @@ document.getElementById('btn-paint-validate').addEventListener('click', () => {
   if (errors.length === 0) {
     closePaintMode();
     showModal(
-      "✅ Mélange manuel valide !",
-      `<p>Ton Rubik's Cube respecte toutes les lois mathématiques (orientations et parité). Tu peux cliquer sur <strong>Résoudre</strong> !</p>`,
-      [{ label: "Super !", cls: "btn-solve", action: closeModal }]
+      t('validTitle'),
+      `<p>${t('validBody')}</p>`,
+      [{ label: t('great'), cls: "btn-solve", action: closeModal }]
     );
   } else {
     const listHtml = "<ul>" + errors.map(e => `<li>${e}</li>`).join('') + "</ul>";
     showModal(
-      "⚠️ Cube mathématiquement insoluble",
-      `<p>Ce coloriage viole les règles physiques du Rubik's Cube :</p>${listHtml}`,
-      [{ label: "✏️ Corriger la peinture", cls: "btn-manual", action: closeModal }]
+      t('invalidTitle'),
+      `<p>${t('invalidBody')}</p>${listHtml}`,
+      [{ label: t('fix'), cls: "btn-manual", action: closeModal }]
     );
   }
 });
@@ -1096,12 +1259,13 @@ renderer.domElement.addEventListener('pointerup', e => {
     if (mat && mat.userData.isSticker) {
       const check = canPaintSticker(hit.object, matIndex, selectedPaintColor);
       if (!check.ok) {
-        setPaintFeedback("⛔ " + check.reason, true);
+        setPaintFeedback(() => "⛔ " + check.reason(), true);
       } else {
         mat.color.setHex(COLORS[selectedPaintColor].hex);
         mat.userData.colorCode = selectedPaintColor;
         renderPalette();
-        setPaintFeedback(`Case peinte en ${COLORS[selectedPaintColor].name}.`, false);
+        const painted = selectedPaintColor;
+        setPaintFeedback(() => t('painted', COLORS[painted].name), false);
       }
     }
   }
@@ -1122,7 +1286,6 @@ function isCubeAlreadySolved() {
 function computeSolution() {
   if (isCubeAlreadySolved()) return [];
   if (!solverReady || typeof Cube === 'undefined') {
-    alert("Le moteur de résolution est encore en cours de chargement, réessaie dans 1 seconde.");
     return null;
   }
   try {
@@ -1139,14 +1302,14 @@ function computeSolution() {
 
 function openSolveMode() {
   if (isCubeAlreadySolved()) {
-    showModal("🎉 Cube déjà résolu !", "<p>Toutes les faces sont déjà unies. Mélange le cube pour tester la résolution !</p>",
-      [{ label: "Compris", cls: "btn-recenter", action: closeModal }]);
+    showModal(t('solvedTitle'), `<p>${t('solvedBody')}</p>`,
+      [{ label: t('ok'), cls: "btn-recenter", action: closeModal }]);
     return;
   }
   const steps = computeSolution();
   if (!steps || steps.length === 0) {
-    showModal("ℹ️ Résolution impossible", "<p>Le cube actuel présente une anomalie de parité ou le solveur n'est pas prêt.</p>",
-      [{ label: "Fermer", cls: "btn-secondary", action: closeModal }]);
+    showModal(t('failTitle'), `<p>${t('failBody')}</p>`,
+      [{ label: t('close'), cls: "btn-secondary", action: closeModal }]);
     return;
   }
   isSolveMode = true;
@@ -1160,6 +1323,7 @@ function openSolveMode() {
 
 function closeSolveMode() {
   isSolveMode = false;
+  autoRunning = false;
   solutionSteps = [];
   solutionIndex = 0;
   document.getElementById('panel-solve').style.display = 'none';
@@ -1167,13 +1331,23 @@ function closeSolveMode() {
   updateButtonsState();
 }
 
+let autoRunning = false;
 function updateSolveUI() {
   const total = solutionSteps.length;
   const busy = isAnimating || moveQueue.length > 0;
+  document.getElementById('btn-solve-auto').innerHTML = t(autoRunning && busy ? 'pause' : 'auto');
+
+  if (autoRunning && busy) {
+    document.getElementById('solve-progress').textContent = t('autoRun');
+    document.getElementById('solve-move-label').textContent = t('watching');
+    ['prev', 'step'].forEach(id => document.getElementById('btn-solve-' + id).disabled = true);
+    document.getElementById('btn-solve-auto').disabled = false;
+    return;
+  }
 
   if (solutionIndex >= total && total > 0) {
-    document.getElementById('solve-progress').textContent = `Terminé (${total} / ${total})`;
-    document.getElementById('solve-move-label').textContent = "✅ Cube résolu !";
+    document.getElementById('solve-progress').textContent = t('done', total);
+    document.getElementById('solve-move-label').textContent = t('solved');
     document.getElementById('btn-solve-prev').disabled = busy || solutionIndex === 0;
     document.getElementById('btn-solve-step').disabled = true;
     document.getElementById('btn-solve-auto').disabled = true;
@@ -1181,7 +1355,7 @@ function updateSolveUI() {
   }
 
   const nextMove = solutionSteps[solutionIndex];
-  document.getElementById('solve-progress').textContent = `Étape ${solutionIndex + 1} sur ${total}`;
+  document.getElementById('solve-progress').textContent = t('step', solutionIndex + 1, total);
   document.getElementById('solve-move-label').textContent = MOVE_DEFS[nextMove] ? MOVE_DEFS[nextMove].label : nextMove;
   document.getElementById('btn-solve-prev').disabled = busy || solutionIndex === 0;
   document.getElementById('btn-solve-step').disabled = busy || solutionIndex >= total;
@@ -1221,6 +1395,14 @@ document.getElementById('btn-solve-prev').addEventListener('click', () => {
 
 // Tout finir automatiquement à la vitesse choisie
 document.getElementById('btn-solve-auto').addEventListener('click', () => {
+  // Pendant la lecture automatique, le même bouton sert de pause
+  if (autoRunning && (isAnimating || moveQueue.length > 0)) {
+    solutionIndex -= moveQueue.length; // les mouvements non joués restent à faire
+    moveQueue = [];
+    autoRunning = false;
+    updateButtonsState();
+    return;
+  }
   if (isAnimating || moveQueue.length > 0 || solutionIndex >= solutionSteps.length) return;
   const cfg = getSolveSpeedConfig();
 
@@ -1230,16 +1412,19 @@ document.getElementById('btn-solve-auto').addEventListener('click', () => {
     moveQueue.push({ code: m, duration: cfg.duration, pause: cfg.pause });
   }
 
-  document.getElementById('solve-progress').textContent = "Résolution automatique...";
-  document.getElementById('solve-move-label').textContent = "Observation en cours...";
+  document.getElementById('solve-progress').textContent = t('autoRun');
+  document.getElementById('solve-move-label').textContent = t('watching');
   document.getElementById('btn-solve-prev').disabled = true;
   document.getElementById('btn-solve-step').disabled = true;
   document.getElementById('btn-solve-auto').disabled = true;
 
+  autoRunning = true;
   onQueueEmptyCallback = () => {
+    autoRunning = false;
     updateSolveUI();
   };
   startNextMove();
+  updateSolveUI();
 });
 
 document.getElementById('btn-solve-stop').addEventListener('click', () => {
@@ -1278,6 +1463,42 @@ window.addEventListener('resize', () => {
     camera.setViewOffset(window.innerWidth, window.innerHeight, -currentOffsetX, 0, window.innerWidth, window.innerHeight);
   }
 });
+
+function applyLang() {
+  const set = (selector, key) => document.querySelector(selector).innerHTML = t(key);
+  document.documentElement.lang = lang;
+  document.querySelectorAll('.side-panel, #modal-box').forEach(el => el.dir = ['ar', 'ur'].includes(lang) ? 'rtl' : 'ltr');
+  document.title = t('title');
+  ['recenter', 'reset', 'scramble', 'manual', 'solve'].forEach(k => set('#btn-' + k, k));
+  set('#panel-paint h3', 'manual');
+  set('#panel-paint p', 'paintHelp');
+  set('#btn-paint-cancel', 'cancel');
+  set('#btn-paint-validate', 'validate');
+  set('#panel-solve h3', 'guided');
+  set('#panel-solve p', 'guidedHelp');
+  set('.speed-control label span', 'speed');
+  set('#btn-solve-prev', 'prev');
+  set('#btn-solve-step', 'next');
+  set('#btn-solve-auto', 'auto');
+  set('#btn-solve-stop', 'stop');
+  document.querySelectorAll('.face-label').forEach((el, i) => {
+    const face = 'UDLRFB'[i];
+    el.textContent = `${t(face)} (${face})`;
+  });
+  document.getElementById('solve-speed-text').textContent = getSolveSpeedConfig().label;
+  document.getElementById('paint-feedback').textContent = paintMessage();
+  if (isPaintMode) renderPalette();
+  if (isSolveMode) updateSolveUI();
+}
+
+const langSelect = document.getElementById('lang-select');
+langSelect.value = lang;
+langSelect.addEventListener('change', () => {
+  lang = langSelect.value;
+  try { localStorage.setItem('rubik-lang', lang); } catch (e) {}
+  applyLang();
+});
+applyLang();
 
 function animate(now) {
   requestAnimationFrame(animate);
